@@ -6,6 +6,12 @@ on:
 permissions:
   contents: read
 jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/test_distros.sh
   distro:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

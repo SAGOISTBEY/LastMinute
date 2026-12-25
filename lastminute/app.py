@@ -32,7 +32,7 @@ ICON = os.path.join(HERE, "ui", "lastminute.png")
 AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                          "autostart", APP_ID + ".desktop")
 # in the user's own folder: /tmp is shared with other users
-SOCKET = os.path.join(os.environ["XDG_RUNTIME_DIR"], APP_ID + ".sock") if os.environ.get("XDG_RUNTIME_DIR") else APP_ID
+SOCKET = os.path.join(os.environ["XDG_RUNTIME_DIR"], APP_ID + ".sock") if os.environ.get("XDG_RUNTIME_DIR") else f"{APP_ID}-{os.getuid()}"
 LENGTHS = (30, 60, 120, 300)
 HEIGHTS = [(720, "720p"), (1080, "1080p"), (1440, "2K"), (2160, "4K")]
 
@@ -279,7 +279,16 @@ class Backend(QObject):
     def set(self, key, value):
         if key not in ("seconds", "fps", "height", "strict"):
             return
-        value = type(self.cfg[key])(value)
+        if key != "strict" and isinstance(value, bool):
+            return
+        try:
+            value = type(self.cfg[key])(value)
+        except (TypeError, ValueError):
+            return
+        if key in ("fps", "seconds") and value <= 0:
+            return
+        if key == "height" and value < 0:
+            return
         if value == self.cfg[key]:
             return
         self.cfg[key] = value
@@ -701,20 +710,20 @@ def main():
     QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    server.listen(SOCKET)
+    if not server.listen(SOCKET):
+        print(f"LastMinute: could not listen on {SOCKET}: {server.errorString()}", file=sys.stderr)
 
     app = App(qapp, a.hidden or a.toggle)
 
     def incoming():
-        c = server.nextPendingConnection()
-
-        def read():
-            answer = app.message(bytes(c.readAll()).decode(errors="replace"))
-            if answer:
-                c.write(answer.encode() + b"\n")
-                c.flush()
-        c.readyRead.connect(read)
-        c.disconnected.connect(c.deleteLater)
+        while (c := server.nextPendingConnection()) is not None:
+            def read(conn=c):
+                answer = app.message(bytes(conn.readAll()).decode(errors="replace"))
+                if answer:
+                    conn.write(answer.encode() + b"\n")
+                    conn.flush()
+            c.readyRead.connect(read)
+            c.disconnected.connect(c.deleteLater)
     server.newConnection.connect(incoming)
     if a.toggle:
         app.toggle_bar()
@@ -722,5 +731,6 @@ def main():
         # not directly: the signal may arrive while the interface is being drawn
         signal.signal(s, lambda *_: QTimer.singleShot(0, qapp.quit))
     code = qapp.exec()
+    server.close()
     app.quit()
     return code

@@ -345,7 +345,10 @@ class X11Keys:
     def _new_layout(self):
         """The characters have moved to other keys."""
         with self.lock:
+            # X also says so when another keyboard is used. Keys that stay where they are
+            # must not be let go, a press at that moment would be lost.
             taken = {a: self.key(a) or int(NAV.get(a, 0)) for a in self.grabs.values()}
+            taken = {a: key for a, key in taken.items() if self.grabs.get(self._code(key)) != a}
             for a in taken:
                 self._ungrab(a)
             for a, key in taken.items():

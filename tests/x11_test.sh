@@ -29,8 +29,15 @@ saving=${PIPESTATUS[0]}; exec 9>&-
 Xvfb :77 -noreset -screen 0 1920x1080x24 >/dev/null 2>&1 & xvfb=$!
 export DISPLAY=:77; sleep 2
 app=~/.local/bin/lastminute
-dbus-run-session "$app" --hidden >/tmp/app.log 2>&1 & 
-sleep 8
+ready() {                         # how long the start takes depends on the computer
+    for i in $(seq 60); do
+        "$app" --status 2>/dev/null | grep -q '^recording' && { echo "recording after $i tries"; sleep 1; return; }
+        sleep 0.5
+    done
+    fail "the app does not record"
+}
+dbus-run-session "$app" --hidden >/tmp/app.log 2>&1 &
+ready
 visible() { xdotool search --onlyvisible --name '^LastMinute$' 2>/dev/null | wc -l; }
 [ "$(visible)" = 0 ] || fail "bar is open too early"
 xdotool key alt+z; sleep 2
@@ -68,14 +75,14 @@ assert x.XkbLockGroup(d, 0x100, int(sys.argv[1])); x.XSync(d, 0)' "$2"
 for start in ru ru,us; do             # the app starts with a layout without Latin letters
     setxkbmap $start; [ "$(setxkbmap -query | sed -n "s/^layout: *//p")" = $start ] || fail "layout $start"
     dbus-run-session "$app" --hidden >>/tmp/app.log 2>&1 &
-    sleep 6
+    ready
     layout $start 0
     [ $start = ru ] || layout ru,us 1
     "$app" --quit; sleep 2
 done
 setxkbmap us
 dbus-run-session "$app" --hidden >>/tmp/app.log 2>&1 &
-sleep 6
+ready
 layout ru 0; layout us,ru 1; layout us 0       # switched while it runs
 xdotool key alt+z; sleep 1.5
 [ "$(visible)" = 0 ] || fail "the old hotkey still works"

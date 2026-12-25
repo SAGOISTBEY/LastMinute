@@ -11,6 +11,7 @@ depends=(python python-gobject pyside6 gst-plugins-base gst-plugins-good gst-plu
 makedepends=(git)
 optdepends=('gst-plugin-va: encoding on AMD and Intel graphics cards'
             'layer-shell-qt: bar above fullscreen games on Wayland'
+            'qt6-wayland: native Wayland support for Qt and layer-shell'
             'libpulse: records the sound of the default speakers on PipeWire')
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=(SKIP)

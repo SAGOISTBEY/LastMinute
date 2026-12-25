@@ -114,9 +114,15 @@ fi
 rm -rf "$dest/lastminute"
 cp -r "$here/lastminute" "$here/run.py" "$here/install.sh" "$dest/"
 find "$dest/lastminute" -name __pycache__ -type d -prune -exec rm -rf {} +
+esc_dq() {
+    printf '%s' "$1" | sed 's/[\\"`$]/\\&/g'
+}
+esc_desktop_exec() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\$/\\$/g; s/`/\\`/g; s/%/%%/g'
+}
 cat > "$bin" <<SH
 #!/bin/sh
-exec "$python" "$dest/run.py" "\$@"
+exec "$(esc_dq "$python")" "$(esc_dq "$dest/run.py")" "\$@"
 SH
 chmod +x "$bin"
 cat > "$desktop" <<DESK
@@ -127,7 +133,7 @@ Comment=Save the last minute of your screen
 Comment[de]=Die letzte Minute deines Bildschirms speichern
 Comment[tr]=Ekranının son dakikasını kaydet
 Icon=$dest/lastminute/ui/lastminute.png
-Exec="$bin"
+Exec="$(esc_desktop_exec "$bin")"
 Categories=AudioVideo;Recorder;
 DESK
 new="$(version "$dest")"

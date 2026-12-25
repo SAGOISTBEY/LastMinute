@@ -54,7 +54,7 @@ sudo apt install python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pysid
 sudo pacman -S --needed pyside6 python-gobject gst-plugins-base gst-plugins-good \
   gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt
 ```
-Arch/CachyOS üzerinde donanım H.264 kodlaması için ayrıca `gst-plugin-va` (AMD / Intel VA-API) veya `gst-plugin-qsv` (Intel Quick Sync) paketini kur.
+Arch/CachyOS üzerinde donanım H.264 kodlaması için ayrıca `gst-plugin-va` (AMD / Intel VA-API) paketini kur.
 **openSUSE Tumbleweed**
 ```sh
 sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstreamer-plugins-bad \

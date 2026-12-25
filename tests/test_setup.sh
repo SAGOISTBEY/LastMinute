@@ -97,6 +97,28 @@ assert out == r'a\"b\$c\`d\\e', f"unexpected esc_dq output: {out!r}"
 PY
 echo "ok: install.sh escapes wrapper metacharacters"
 
+# the Exec line must be readable for desktops and give back the same path
+python3 - "$ROOT/install.sh" <<'PY'
+import re, subprocess, sys
+from gi.repository import GLib
+src = open(sys.argv[1]).read()
+helpers = "\n".join(re.search(name + r"\(\) \{.*?\n\}", src, re.S).group(0) for name in ("esc_dq", "esc_desktop_exec"))
+for path in ("/h/a b/x", "/h/a$b/x", "/h/a`b/x", '/h/a"b/x', "/h/a\\b/x", "/h/50%/x"):
+    line = subprocess.check_output(["sh", "-c", helpers + '\nprintf "%s" "$(esc_desktop_exec "$1")"', "--", path], text=True)
+    data = f'[Desktop Entry]\nExec="{line}"\n'
+    entry = GLib.KeyFile()
+    entry.load_from_data(data, len(data.encode()), GLib.KeyFileFlags.NONE)
+    got = GLib.shell_parse_argv(entry.get_string("Desktop Entry", "Exec"))[1][0].replace("%%", "%")
+    assert got == path, f"{path} -> {got}"
+PY
+echo "ok: install.sh writes a valid Exec line"
+
+out=$("$SETUP" --dry-run --yes --os-release "$tmp/debian.os")
+for need in qt6-wayland va-driver-all; do
+    echo "$out" | grep -q " $need " || { echo "FAIL: Debian installs without $need" >&2; exit 1; }
+done
+echo "ok: Debian gets the Wayland and VA-API packages"
+
 # --check inside repo runs install.sh --check cleanly
 out=$("$SETUP" --check)
 echo "$out" | grep -q "All required dependencies are present." || {

@@ -118,7 +118,8 @@ esc_dq() {
     printf '%s' "$1" | sed 's/[\\"`$]/\\&/g'
 }
 esc_desktop_exec() {
-    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\$/\\$/g; s/`/\\`/g; s/%/%%/g'
+    # escaped twice: for the quotes of Exec, then as a string of a .desktop file
+    esc_dq "$1" | sed 's/\\/\\\\/g; s/%/%%/g'
 }
 cat > "$bin" <<SH
 #!/bin/sh

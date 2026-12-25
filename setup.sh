@@ -145,14 +145,16 @@ build_pkg_cmd() {
                 PKG_NOTE="Tip: for AMD/Intel VA-API hardware encoding, also install gst-plugin-va."
             fi
             ;;
+        # without recommended packages, so the useful ones are listed: va-driver-all is for
+        # hardware encoding, without qt6-wayland Qt would run through XWayland
         ubuntu)
-            local pkgs=(git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0)
+            local pkgs=(git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0 va-driver-all)
             PKG_UPDATE_ARGS=("${sudo_cmd[@]}" apt-get update)
             PKG_ARGS=("${sudo_cmd[@]}" apt-get install -y --no-install-recommends "${pkgs[@]}")
             PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y --no-install-recommends ${pkgs[*]}"
             ;;
         debian)
-            local pkgs=(git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0 python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork qml6-module-qtquick-window qml6-module-qtquick-layouts)
+            local pkgs=(git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0 va-driver-all qt6-wayland python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork qml6-module-qtquick-window qml6-module-qtquick-layouts)
             PKG_UPDATE_ARGS=("${sudo_cmd[@]}" apt-get update)
             PKG_ARGS=("${sudo_cmd[@]}" apt-get install -y --no-install-recommends "${pkgs[@]}")
             PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y --no-install-recommends ${pkgs[*]}"

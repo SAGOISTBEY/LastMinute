@@ -24,7 +24,7 @@ from .config import Config
 from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder
 from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
 from .i18n import LANGUAGES, T, duration, load, locale
-from .pointer import Pointer
+from .pointer import Pointer, backend
 from .portal import CAST, ScreenCast, available
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -482,7 +482,7 @@ class App:
         self.bar = (None if plain else self._load("Bar.qml")) or self._load("BarPlain.qml")
         if not self.main or not self.bar:
             sys.exit("LastMinute: the interface could not be loaded")
-        self.pointer = Pointer("KDE" in desktop())
+        self.pointer = Pointer(backend(desktop()))
         self.hotkey = self.b.hotkey = Hotkey({BAR: T["open_bar"], SAVE: T["save_now"]}, self.b.x11,
                                              {a: self.b.cfg[k] for a, k in self.b.CONFIG.items()})
         self.hotkey.pressed.connect(self._pressed)

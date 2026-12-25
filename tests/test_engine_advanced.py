@@ -1,0 +1,107 @@
+"""Advanced unit tests for Track and Recorder helpers: python3 tests/test_engine_advanced.py"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import gi  # noqa: E402
+gi.require_version("Gst", "1.0")
+from gi.repository import Gst  # noqa: E402
+
+from lastminute import engine as E  # noqa: E402
+
+
+def _make_sample(pts_ns, size, delta=False, caps_str="video/x-h264,width=1280,height=720"):
+    buf = Gst.Buffer.new_allocate(None, size, None)
+    buf.pts = pts_ns
+    if delta:
+        buf.set_flags(Gst.BufferFlags.DELTA_UNIT)
+    seg = Gst.Segment.new()
+    seg.init(Gst.Format.TIME)
+    caps = Gst.Caps.from_string(caps_str)
+    return Gst.Sample.new(buf, caps, seg, None)
+
+
+class TrackTests(unittest.TestCase):
+    def test_drops_initial_delta_frames_and_tracks_bytes(self):
+        t = E.Track()
+        t.add(_make_sample(0, 100, delta=True))
+        self.assertEqual(len(t.items), 0)
+        self.assertEqual(t.bytes, 0)
+
+        t.add(_make_sample(1 * Gst.SECOND, 500, delta=False))
+        t.add(_make_sample(2 * Gst.SECOND, 200, delta=True))
+        self.assertEqual(len(t.items), 2)
+        self.assertEqual(t.bytes, 700)
+
+        t.pop()
+        self.assertEqual(len(t.items), 1)
+        self.assertEqual(t.bytes, 200)
+
+    def test_caps_change_resets_buffer(self):
+        t = E.Track()
+        t.add(_make_sample(0, 400, delta=False, caps_str="video/x-h264,width=1280,height=720"))
+        t.add(_make_sample(1 * Gst.SECOND, 100, delta=True, caps_str="video/x-h264,width=1280,height=720"))
+        self.assertEqual(len(t.items), 2)
+
+        # Resolution changes and first new packet is delta -> cleared and ignored
+        t.add(_make_sample(2 * Gst.SECOND, 150, delta=True, caps_str="video/x-h264,width=1920,height=1080"))
+        self.assertEqual(len(t.items), 0)
+        self.assertEqual(t.bytes, 0)
+
+        # Next keyframe starts the new buffer cleanly
+        t.add(_make_sample(3 * Gst.SECOND, 600, delta=False, caps_str="video/x-h264,width=1920,height=1080"))
+        self.assertEqual(len(t.items), 1)
+        self.assertEqual(t.bytes, 600)
+
+
+class RecorderHelperTests(unittest.TestCase):
+    def test_trim_respects_time_window_and_syncs_audio(self):
+        r = E.Recorder(seconds=2, max_bytes=10_000_000)
+        # 5 GOPs, 1 second each
+        for sec in range(5):
+            r.video.add(_make_sample(sec * Gst.SECOND, 100, delta=False))
+            r.video.add(_make_sample(sec * Gst.SECOND + 500_000_000, 50, delta=True))
+            r.audio.add(_make_sample(sec * Gst.SECOND, 20, delta=False))
+        r._trim()
+        # limit = 4.5s - (2+1)s = 1.5s -> GOP at 0s dropped, GOP at 1s kept (next GOP at 2s > 1.5s)
+        self.assertEqual(r.video.items[0][0], 1 * Gst.SECOND)
+        self.assertGreaterEqual(r.audio.items[0][0], r.video.items[0][0])
+
+    def test_trim_enforces_max_bytes_cap(self):
+        r = E.Recorder(seconds=60, max_bytes=1000)
+        for sec in range(5):
+            r.video.add(_make_sample(sec * Gst.SECOND, 400, delta=False))
+            r.audio.add(_make_sample(sec * Gst.SECOND, 10, delta=False))
+        r._trim()
+        self.assertLessEqual(r.video.bytes, 1000)
+        self.assertGreaterEqual(len(r.video.items), 1)
+        self.assertGreaterEqual(r.audio.items[0][0], r.video.items[0][0])
+
+    def test_snapshot_when_empty_raises(self):
+        r = E.Recorder(seconds=5)
+        with self.assertRaisesRegex(E.EngineError, "Nothing recorded yet"):
+            r.snapshot(2)
+
+    def test_set_volume_updates_state(self):
+        r = E.Recorder(seconds=5)
+        r.set_volume(E.SPEAKER, 0.5)
+        r.set_volume(E.MIC, 1.5)
+        self.assertEqual(r.volumes, [0.5, 1.5])
+
+    def test_element_filters_unknown_properties_and_missing_factory(self):
+        self.assertEqual(E.element("definitely_missing_gst_element_xyz"), "")
+        text = E.element("identity", silent="true", not_a_real_prop=123)
+        self.assertIn("identity", text)
+        self.assertIn("silent=true", text)
+        self.assertNotIn("not-a-real-prop", text)
+
+    def test_memory_limit_positive(self):
+        limit = E.memory_limit()
+        self.assertIsInstance(limit, int)
+        self.assertGreater(limit, 0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

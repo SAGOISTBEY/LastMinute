@@ -45,7 +45,7 @@ Window {
 
             Page {
                 open: tabs.current === 0
-                Card { icon: "size"; title: T.resolution; info: T.resolution_info; Resolutions {} }
+                Card { icon: "size"; title: T.resolution; info: T.resolution_info + (backend.clipSize ? " · " + backend.clipSize : ""); Resolutions {} }
                 Card { icon: "clock"; title: T.length; info: T.length_info; Lengths {} }
                 Card {
                     icon: "speed"; title: T.fps; info: T.restart

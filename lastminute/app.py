@@ -21,7 +21,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QS
 
 from . import APP_ID, APP_NAME, __version__, cli
 from .config import Config
-from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder
+from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder, scaled
 from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
 from .i18n import LANGUAGES, T, duration, load, locale
 from .pointer import Pointer, backend
@@ -118,6 +118,7 @@ class Backend(QObject):
     languages = Property("QVariantList", lambda self: [{"value": "", "label": T["syslang"]}] + [
         {"value": c, "label": n} for c, n in LANGUAGES.items()], notify=changed)
     sourceHeight = Property(int, lambda self: self.rec.size()[1], notify=tick)
+    clipSize = Property(str, lambda self: self._clip_size(), notify=tick)
     lengths = Property("QVariantList", lambda self: [{"value": v, "label": duration(v)} for v in LENGTHS],
                        notify=changed)
     heights = Property("QVariantList", lambda self: [{"value": v, "label": n} for v, n in HEIGHTS],
@@ -129,6 +130,11 @@ class Backend(QObject):
     micVolume = Property(int, _get("mic_volume"), notify=changed)
     SOUND = (("system_audio", "speaker"), ("microphone", "mic"))      # on/off, device
     VOLUME = ("speaker_volume", "mic_volume")
+
+    def _clip_size(self):
+        """What a clip would measure right now, "" = not known yet"""
+        w, h = self.rec.size()
+        return "%d × %d" % scaled(w, h, self.cfg["height"]) if h else ""
 
     def _choices(self, kind):
         out = [{"value": "off", "label": T["off"]}, {"value": "", "label": T["default"]}] + [
@@ -285,7 +291,7 @@ class Backend(QObject):
             return
         try:
             value = type(self.cfg[key])(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return
         if key in ("fps", "seconds") and value <= 0:
             return
@@ -295,7 +301,7 @@ class Backend(QObject):
             return
         self.cfg[key] = value
         self.cfg.save()
-        if key == "seconds":
+        if key in ("seconds", "height"):
             self.tick.emit()
         elif key == "fps" and self.state == "recording":
             self.start()
@@ -363,7 +369,12 @@ class Backend(QObject):
         self.rec.stop()
         self.cast.close()
         if self.x11:
-            return self._record(x11_source(self.cfg["screen"]) + f" ! video/x-raw,framerate={self.cfg['fps']}/1")
+            try:
+                source = x11_source(self.cfg["screen"])
+            except EngineError as e:
+                self._set_state("stopped")
+                return self.notify.emit(T["error"], str(e))
+            return self._record(source + f" ! video/x-raw,framerate={self.cfg['fps']}/1")
         if not has("pipewiresrc") or not available(CAST):
             self._set_state("stopped")
             return self.notify.emit(T["error"], T["noportal"])
@@ -733,6 +744,6 @@ def main():
         # not directly: the signal may arrive while the interface is being drawn
         signal.signal(s, lambda *_: QTimer.singleShot(0, qapp.quit))
     code = qapp.exec()
-    server.close()
     app.quit()
+    server.close()        # last: --quit and --update wait on it for clips being saved
     return code

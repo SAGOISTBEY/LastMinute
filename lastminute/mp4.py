@@ -102,7 +102,7 @@ def _trim(data, skip, length):
         wide = data[body] == 1
         fmt = ">QqI" if wide else ">IiI"
         delay = min(shown, round(-hidden * scale)) if hidden < 0 else 0
-        if delay > 0:
+        if delay > 0 and body + 8 + 2 * struct.calcsize(fmt) <= end:
             # keep an empty edit before a late-starting track so A/V stays in sync
             count = 2
             entries = struct.pack(fmt, delay, -1, 0x10000) + struct.pack(fmt, shown - delay, 0, 0x10000)

@@ -105,6 +105,9 @@ def run(a, q):
         wait(450)
         assert a.main.property("tab") == i, name
         picture(a.main, name)
+    for height, want in ((720, "1280 × 720"), (0, "1920 × 1080")):
+        a.b.set("height", height)
+        assert a.b.clipSize == want, a.b.clipSize
     a.main.setProperty("tab", 1)
     wait(300)
     click(200, 268)                       # open the list of the speakers, choose "off"
@@ -136,7 +139,8 @@ def run(a, q):
     assert A.T["slow"] in a.b.ready
     a.b.tick.emit()
     a.toggle_bar()
-    wait(300)
+    wait(600)                             # without KWin on the bus, the app waits 400 ms for it
+    assert a.bar.isVisible()
     picture(a.bar, "bar_slow")
     a.toggle_bar()
     a.b.rec.slow = really

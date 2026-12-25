@@ -50,7 +50,7 @@ def element(name, **props):
 
 VA = "video/x-raw(memory:VAMemory),format=NV12"
 RAW = "video/x-raw,format=NV12"
-SOFT = "videoconvert n-threads=4 ! videoscale"
+SOFT = "videoconvert n-threads=4 ! videoscale add-borders=false"
 # The defaults of vah264enc only reach 47 fps in 4K on an RX 7900 XTX;
 # target-usage=7 with one reference frame reaches 103 fps.
 _VA = dict(rate_control="cqp", qpi=21, qpp=23, b_frames=0, key_int_max=240, target_usage=7, ref_frames=1)
@@ -113,12 +113,16 @@ def pick_audio():
     return None
 
 
+def _devices():
+    factory = Gst.DeviceProviderFactory.find("pulsedeviceprovider")
+    provider = factory and factory.get()
+    return provider.get_devices() if provider else []
+
+
 def audio_devices():
     """([(name, description)] of the speakers, the same of the microphones)"""
     speakers, mics = [], []
-    factory = Gst.DeviceProviderFactory.find("pulsedeviceprovider")
-    provider = factory and factory.get()
-    for d in (provider.get_devices() if provider else []):
+    for d in _devices():
         e = d.create_element(None)
         name = e.get_property("device") if e else None
         if not name:
@@ -136,8 +140,19 @@ def _on_pipewire():
         out = subprocess.run(["pactl", "info"], capture_output=True, text=True, timeout=3,
                              env={**os.environ, "LC_ALL": "C"}).stdout
         return "on PipeWire" in out
+    except FileNotFoundError:           # no pactl: only PipeWire gives its devices this property
+        return any(d.get_properties() and d.get_properties().has_field("node.name") for d in _devices())
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def scaled(width, height, wanted):
+    """Size of a clip with the wanted height (None or 0 = original); never larger
+    than the original, and even, because H.264 needs that."""
+    if not wanted or wanted >= height:
+        return width, height
+    h = max(2, wanted // 2 * 2)
+    return max(2, round(width * h / height / 2) * 2), h
 
 
 def memory_limit():
@@ -292,7 +307,7 @@ class Recorder:
                         tw = max(2, w // 2 * 2)
                         th = max(2, h // 2 * 2)
                     if (tw, th) != (w, h):
-                        text += f",width={tw},height={th}"
+                        text += f",width={tw},height={th},pixel-aspect-ratio=1/1"
                 size.set_property("caps", Gst.Caps.from_string(text))
             return Gst.PadProbeReturn.OK
         pipe.get_by_name("limit").get_static_pad("sink").add_probe(
@@ -311,7 +326,7 @@ class Recorder:
             if kind & Gst.PadProbeType.EVENT_DOWNSTREAM:
                 event = info.get_event()
                 if event.type == Gst.EventType.SEGMENT:
-                    seg = event.parse_segment()
+                    seg, due = event.parse_segment(), 0      # its times may start again at 0
                 return Gst.PadProbeReturn.OK
             pts = info.get_buffer().pts
             if pts == Gst.CLOCK_TIME_NONE:
@@ -548,9 +563,7 @@ class Recorder:
         parse = "opusparse" if acaps and "opus" in acaps.get_structure(0).get_name() else "aacparse"
         scale = [""]
         if height and height < h:
-            th = max(2, height // 2 * 2)
-            tw = max(2, round(w * th / h / 2) * 2)
-            scale = self._scalers(tw, th)
+            scale = self._scalers(*scaled(w, h, height))
         elif strict:
             scale = self._scalers(w, h)
         if strict:

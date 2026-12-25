@@ -119,6 +119,8 @@ class RecorderHelperTests(unittest.TestCase):
             s = r.video.caps.get_structure(0)
             self.assertEqual(s.get_int("width")[1], 1706)
             self.assertEqual(s.get_int("height")[1], 960)
+            if s.has_field("pixel-aspect-ratio"):
+                self.assertEqual(s.get_fraction("pixel-aspect-ratio")[1:], (1, 1))
         finally:
             r.stop()
 
@@ -143,6 +145,47 @@ class RecorderHelperTests(unittest.TestCase):
             r.write(snap, out, height=541)
             self.assertTrue(os.path.exists(out))
             self.assertGreater(os.path.getsize(out), 0)
+
+    def test_scaled_sizes(self):
+        self.assertEqual(E.scaled(2560, 1600, 1080), (1728, 1080))
+        self.assertEqual(E.scaled(1280, 720, 541), (960, 540))
+        for keep in (None, 0, 720, 1080):
+            self.assertEqual(E.scaled(1280, 720, keep), (1280, 720))
+
+    def test_new_segment_does_not_stop_the_pictures(self):
+        """The times may start again at 0; the running time goes on."""
+        from gi.repository import Gst
+        pipe = Gst.parse_launch("appsrc name=s format=time handle-segment-change=true caps=video/x-raw,format=GRAY8,"
+                                "width=16,height=16,framerate=30/1 ! identity name=limit ! fakesink name=out sync=false")
+        r = E.Recorder()
+        r._limit_rate(pipe.get_by_name("limit").get_static_pad("src"), 30)
+        src = pipe.get_by_name("s")
+        pipe.set_state(Gst.State.PLAYING)
+        try:
+            for base in (0, 2):
+                seg = Gst.Segment()
+                seg.init(Gst.Format.TIME)
+                seg.base = base * Gst.SECOND
+                for i in range(60):
+                    buf = Gst.Buffer.new_wrapped(bytes(256))
+                    buf.pts = i * Gst.SECOND // 30
+                    src.emit("push-sample", Gst.Sample.new(buf, src.get_property("caps"), seg, None))
+            src.emit("end-of-stream")
+            msg = pipe.get_bus().timed_pop_filtered(5 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR)
+            self.assertEqual(msg.type, Gst.MessageType.EOS)
+        finally:
+            pipe.set_state(Gst.State.NULL)
+        self.assertEqual(r.fed, 120)
+        self.assertAlmostEqual(r.fed_pts / Gst.SECOND, 2 + 59 / 30, places=3)
+
+    def test_pipewire_is_found_without_pactl(self):
+        from unittest import mock
+        def device(known):
+            return mock.Mock(**{"get_properties.return_value.has_field.side_effect": lambda f: f in known})
+        with mock.patch("subprocess.run", side_effect=FileNotFoundError):
+            for known, want in ((["node.name"], True), (["device.api"], False)):
+                with mock.patch.object(E, "_devices", return_value=[device(known)]):
+                    self.assertEqual(E._on_pipewire(), want)
 
     def test_scalers_deduplicated_and_no_double_vapostproc(self):
         try:

@@ -49,11 +49,12 @@ sudo apt install python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0
 sudo apt install python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork \
   qml6-module-qtquick-window qml6-module-qtquick-layouts
 ```
-**Arch, Manjaro, EndeavourOS**
+**Arch, CachyOS, Manjaro, EndeavourOS**
 ```sh
-sudo pacman -S --needed pyside6 python-gobject gst-plugins-good gst-plugins-bad \
-  gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt
+sudo pacman -S --needed pyside6 python-gobject gst-plugins-base gst-plugins-good \
+  gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt
 ```
+For hardware H.264 encoding on Arch/CachyOS, also install `gst-plugin-va` (AMD / Intel VA-API) or `gst-plugin-qsv` (Intel Quick Sync).
 **openSUSE Tumbleweed**
 ```sh
 sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstreamer-plugins-bad \
@@ -63,11 +64,34 @@ sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstre
 
 ## Install
 
+### Quick install (one command)
+
+Installs system dependencies for your distribution and LastMinute for your user:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/SAGOISTBEY/LastMinute/main/setup.sh | bash
+```
+
+Optional flags:
+
+```sh
+# Non-interactive (installs dependencies without prompting)
+curl -fsSL https://raw.githubusercontent.com/SAGOISTBEY/LastMinute/main/setup.sh | bash -s -- --yes
+# Check dependencies only (no install)
+curl -fsSL https://raw.githubusercontent.com/SAGOISTBEY/LastMinute/main/setup.sh | bash -s -- --check
+```
+
+### Manual install (from source)
+
 ```sh
 git clone https://github.com/SAGOISTBEY/LastMinute.git
 cd LastMinute
+./install.sh --check      # optional: verify dependencies without installing
 ./install.sh              # for your user only, no root
+~/.local/bin/lastminute --version
 ```
+
+If `~/.local/bin` is not in your `PATH`, add it to your shell profile or run `~/.local/bin/lastminute`.
 Later, `lastminute --update` installs the newest release and restarts the app, and
 `lastminute --uninstall` removes it (your clips and settings stay). Coming from 0.2.0:
 run `git pull` and `./install.sh` once more.
@@ -124,17 +148,21 @@ Tested so far:
 
 `portal.py` asks the desktop for the screen, `engine.py` encodes it with GStreamer into a
 ring buffer and writes MP4 files, `hotkey.py` registers the hotkey, `app.py` and `ui/` are
-the interface. `./run.py` starts it without installing.
+the interface. `./run.py` starts it without installing (on distributions where PySide6 is
+installed into the local venv, such as Ubuntu 24.04, run
+`~/.local/share/lastminute-app/venv/bin/python3 run.py`).
 
 ```sh
 python3 tests/test_ui.py                          # opens every tab, in Turkish (i and İ are special)
 python3 tests/test_engine.py                      # recording and saving (needs ffmpeg)
 python3 tests/test_saving.py                      # slow encoders, clean cuts, lost microphones
 dbus-run-session python3 tests/test_cli.py        # install, update, commands, uninstall
-dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey
+dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey (fake portal)
 python3 tests/kwin_test.py                        # a fullscreen game keeps the focus (KDE, invisible)
-tests/distros.sh                                  # everything on four distributions (podman)
+tests/distros.sh                                  # X11, UI, portal and engine tests in containers (podman)
 ```
+
+Note: `tests/distros.sh` runs `tests/x11_test.sh` inside containers; it does not run the KDE-specific `tests/kwin_test.py`. See [CONTRIBUTING.md](CONTRIBUTING.md) for details on running tests, adding translations, and submitting pull requests.
 
 ## License
 

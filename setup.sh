@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# One-command installer for LastMinute (dependencies + user-local install).
+#
+# Usage:
+#   curl -fsSL https://raw.githubusercontent.com/SAGOISTBEY/LastMinute/main/setup.sh | bash
+#   # Optional flags:
+#   #   bash -s -- --check | --yes | --no-deps | --uninstall | --ref <ref> | --dir <dir> | --dry-run
+set -euo pipefail
+
+REPO_URL="${LASTMINUTE_REPO_URL:-https://github.com/SAGOISTBEY/LastMinute.git}"
+REF="main"
+SRC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/lastminute-src"
+OS_RELEASE="/etc/os-release"
+CHECK_ONLY=0
+ASSUME_YES=0
+NO_DEPS=0
+UNINSTALL=0
+DRY_RUN=0
+
+usage() {
+    cat <<'EOF'
+Usage: setup.sh [OPTIONS]
+
+Installs system dependencies for your Linux distribution and sets up LastMinute
+for the current user (~/.local/bin/lastminute).
+
+Options:
+  --check             Verify dependencies and desktop environment only
+  -y, --yes           Install system packages without prompting
+  --no-deps           Skip system package installation
+  --uninstall         Remove LastMinute (keeps clips and settings)
+  --ref <git-ref>     Git branch or tag to clone (default: main)
+  --dir <path>        Directory to clone/update LastMinute source
+  --os-release <path> Path to os-release file (for testing)
+  --dry-run           Print planned commands without making changes
+  -h, --help          Show this help message
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --check) CHECK_ONLY=1 ;;
+        -y|--yes) ASSUME_YES=1 ;;
+        --no-deps) NO_DEPS=1 ;;
+        --uninstall) UNINSTALL=1 ;;
+        --ref) shift; [ "$#" -gt 0 ] || { echo "Missing value for --ref" >&2; exit 2; }; REF="$1" ;;
+        --dir) shift; [ "$#" -gt 0 ] || { echo "Missing value for --dir" >&2; exit 2; }; SRC_DIR="$1" ;;
+        --os-release) shift; [ "$#" -gt 0 ] || { echo "Missing value for --os-release" >&2; exit 2; }; OS_RELEASE="$1" ;;
+        --dry-run) DRY_RUN=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    esac
+    shift
+done
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'Warning: %s\n' "$*" >&2; }
+
+detect_distro() {
+    DISTRO_FAMILY="unknown"
+    DISTRO_LABEL="Unknown Linux"
+    if [ ! -r "$OS_RELEASE" ]; then
+        return
+    fi
+    local id="" id_like="" pretty=""
+    # shellcheck disable=SC1090
+    eval "$(grep -E '^(ID|ID_LIKE|PRETTY_NAME)=' "$OS_RELEASE" || true)"
+    id="${ID:-}"
+    id_like="${ID_LIKE:-}"
+    pretty="${PRETTY_NAME:-$id}"
+    DISTRO_LABEL="${pretty:-Unknown Linux}"
+    local tokens=" ${id} ${id_like} "
+    case "$tokens" in
+        *" arch "*|*" cachyos "*|*" endeavouros "*|*" manjaro "*)
+            DISTRO_FAMILY="arch" ;;
+        *" debian "*)
+            if [ "$id" = "ubuntu" ] || [ "$id" = "linuxmint" ] || [ "$id" = "pop" ]; then
+                DISTRO_FAMILY="ubuntu"
+            else
+                DISTRO_FAMILY="debian"
+            fi ;;
+        *" ubuntu "*|*" linuxmint "*|*" pop "*)
+            DISTRO_FAMILY="ubuntu" ;;
+        *" fedora "*|*" rhel "*)
+            DISTRO_FAMILY="fedora" ;;
+        *" opensuse"*|*" suse "*)
+            DISTRO_FAMILY="opensuse" ;;
+        *)
+            DISTRO_FAMILY="unknown" ;;
+    esac
+}
+
+rpmfusion_enabled() {
+    if ! command -v dnf >/dev/null 2>&1; then
+        return 1
+    fi
+    dnf repolist --enabled 2>/dev/null | grep -qi 'rpmfusion-free'
+}
+
+build_pkg_cmd() {
+    PKG_CMD=""
+    PKG_NOTE=""
+    local sudo_prefix=""
+    if [ "$(id -u)" -ne 0 ]; then
+        if command -v sudo >/dev/null 2>&1; then
+            sudo_prefix="sudo "
+        else
+            PKG_NOTE="Run as root or install sudo to install system packages automatically."
+            return
+        fi
+    fi
+    case "$DISTRO_FAMILY" in
+        arch)
+            local flag="--needed"
+            [ "$ASSUME_YES" = 1 ] && flag="--noconfirm --needed"
+            PKG_CMD="${sudo_prefix}pacman -S ${flag} pyside6 python-gobject gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt"
+            if compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
+                PKG_NOTE="Tip: for AMD/Intel VA-API hardware encoding, also install gst-plugin-va (or gst-plugin-qsv for Intel QSV)."
+            fi
+            ;;
+        ubuntu)
+            local pkgs="python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0"
+            PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y ${pkgs}"
+            ;;
+        debian)
+            local pkgs="python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0 python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork qml6-module-qtquick-window qml6-module-qtquick-layouts"
+            PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y ${pkgs}"
+            ;;
+        fedora)
+            local pkgs="python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free gstreamer1-plugin-openh264"
+            if rpmfusion_enabled; then
+                pkgs="$pkgs gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav"
+            else
+                PKG_NOTE="Tip: enable RPM Fusion to get x264enc and ffmpeg (stock Fedora ships openh264enc)."
+            fi
+            PKG_CMD="${sudo_prefix}dnf install -y ${pkgs}"
+            ;;
+        opensuse)
+            local flag=""
+            [ "$ASSUME_YES" = 1 ] && flag="-n "
+            PKG_CMD="${sudo_prefix}zypper ${flag}install python3-pyside6 python3-gobject gstreamer-plugins-base gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0"
+            ;;
+        *)
+            PKG_NOTE="Unsupported/unknown distribution ($DISTRO_LABEL). See README.md for required packages."
+            ;;
+    esac
+}
+
+confirm_and_run() {
+    local cmd="$1"
+    say "Will run: $cmd"
+    if [ "$DRY_RUN" = 1 ]; then
+        return 0
+    fi
+    if [ "$ASSUME_YES" != 1 ]; then
+        local reply=""
+        if [ -t 0 ]; then
+            read -r -p "Proceed with installing system packages? [y/N] " reply
+        elif [ -r /dev/tty ]; then
+            read -r -p "Proceed with installing system packages? [y/N] " reply </dev/tty
+        else
+            say "Non-interactive shell without --yes. Re-run with: bash -s -- --yes (or --no-deps)."
+            exit 1
+        fi
+        case "$reply" in
+            [yY]|[yY][eE][sS]) ;;
+            *) say "Skipped system package installation."; return 0 ;;
+        esac
+    fi
+    if [ "$DISTRO_FAMILY" = "ubuntu" ] || [ "$DISTRO_FAMILY" = "debian" ]; then
+        DEBIAN_FRONTEND=noninteractive bash -c "$cmd"
+    else
+        bash -c "$cmd"
+    fi
+}
+
+find_source_dir() {
+    local here=""
+    if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+        here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    fi
+    if [ -n "$here" ] && [ -f "$here/install.sh" ] && [ -f "$here/lastminute/__init__.py" ]; then
+        printf '%s\n' "$here"
+        return 0
+    fi
+    if [ -f "$PWD/install.sh" ] && [ -f "$PWD/lastminute/__init__.py" ]; then
+        printf '%s\n' "$PWD"
+        return 0
+    fi
+    return 1
+}
+
+fetch_source() {
+    if [ "$DRY_RUN" = 1 ]; then
+        say "Would clone $REPO_URL (ref: $REF) into $SRC_DIR"
+        printf '%s\n' "$SRC_DIR"
+        return 0
+    fi
+    command -v git >/dev/null 2>&1 || { warn "git is required to clone LastMinute."; exit 1; }
+    if [ -d "$SRC_DIR/.git" ]; then
+        say "Updating existing source checkout in $SRC_DIR ..."
+        git -C "$SRC_DIR" fetch --depth 1 origin "$REF"
+        git -C "$SRC_DIR" checkout --force FETCH_HEAD
+    else
+        say "Cloning LastMinute ($REF) into $SRC_DIR ..."
+        mkdir -p "$(dirname "$SRC_DIR")"
+        git clone --depth 1 --branch "$REF" "$REPO_URL" "$SRC_DIR"
+    fi
+    printf '%s\n' "$SRC_DIR"
+}
+
+detect_distro
+say "LastMinute setup — detected: $DISTRO_LABEL (family: $DISTRO_FAMILY)"
+
+if [ "$UNINSTALL" = 1 ]; then
+    src=""
+    if src="$(find_source_dir)"; then
+        [ "$DRY_RUN" = 1 ] && { say "Would run: sh \"$src/install.sh\" --uninstall"; exit 0; }
+        exec sh "$src/install.sh" --uninstall
+    fi
+    bin="$HOME/.local/bin/lastminute"
+    if [ "$DRY_RUN" = 1 ]; then
+        say "Would remove LastMinute from ~/.local/share/lastminute-app and $bin"
+        exit 0
+    fi
+    [ -x "$bin" ] && "$bin" --quit 2>/dev/null || true
+    rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/lastminute-app" "$bin" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/applications/lastminute.desktop" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lastminute.desktop"
+    say "LastMinute removed. Your clips and settings were kept."
+    exit 0
+fi
+
+build_pkg_cmd
+
+if [ "$CHECK_ONLY" = 1 ]; then
+    [ -n "$PKG_CMD" ] && say "Package command: $PKG_CMD"
+    [ -n "$PKG_NOTE" ] && say "$PKG_NOTE"
+    if src="$(find_source_dir)"; then
+        exec sh "$src/install.sh" --check
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+        say "Would clone source and run install.sh --check"
+        exit 0
+    fi
+    src="$(fetch_source)"
+    exec sh "$src/install.sh" --check
+fi
+
+if [ "$NO_DEPS" = 0 ]; then
+    if [ -n "$PKG_CMD" ]; then
+        confirm_and_run "$PKG_CMD"
+    fi
+    [ -n "$PKG_NOTE" ] && say "$PKG_NOTE"
+fi
+
+if src="$(find_source_dir)"; then
+    :
+else
+    src="$(fetch_source)"
+fi
+
+if [ "$DRY_RUN" = 1 ]; then
+    say "Would run: sh \"$src/install.sh\""
+    exit 0
+fi
+
+sh "$src/install.sh"
+
+bin="$HOME/.local/bin/lastminute"
+if [ -x "$bin" ]; then
+    ver="$("$bin" --version 2>/dev/null || true)"
+    [ -n "$ver" ] && say "Verified version: $ver"
+fi
+case ":${PATH:-}:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) say "Note: $HOME/.local/bin is not in your PATH. Add it or launch with: $bin" ;;
+esac

@@ -63,10 +63,20 @@ def wait(cond):
         ctx.iteration(True)
 
 
+# Lazy D-Bus connection: ScreenCast can be constructed without a session bus.
+saved_addr = os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
+try:
+    lazy = portal.ScreenCast(lambda *a: None, lambda *a: None, lambda: None)
+    assert lazy.bus is None
+finally:
+    if saved_addr is not None:
+        os.environ["DBUS_SESSION_BUS_ADDRESS"] = saved_addr
+
 # (the availability check blocks, so it needs the fake portal in another thread: skipped here)
 log = []
 cast = portal.ScreenCast(lambda *a: log.append(("ready",) + a), lambda c: log.append(("failed", c)),
                          lambda: log.append(("closed",)))
+cast._connect()
 real = cast.bus.call_with_unix_fd_list_sync
 
 
@@ -117,6 +127,16 @@ wait(lambda: bound)
 assert bound == [("toggle-bar", "Alt+Z"), ("save-clip", "")]
 assert "preferred_trigger" not in seen["BindShortcuts"][1][1][1]
 assert seen["BindShortcuts"][1][0][1]["preferred_trigger"] == "ALT+z"
+for raw, want in (
+    ("Meta+Z", "LOGO+z"),
+    ("Super+Shift+S", "LOGO+SHIFT+s"),
+    ("Alt+F9", "ALT+F9"),
+    ("Ctrl+Return", "CTRL+Return"),
+    ("Ctrl+PageUp", "CTRL+Page_Up"),
+    ("Ctrl++", "CTRL+plus"),
+):
+    got = portal._trigger(raw)
+    assert got == want, f"{raw} -> {got!r}, expected {want!r}"
 for name in ("other", "toggle-bar"):
     server.emit_signal(None, portal.PATH, portal.SHORTCUTS, "Activated",
                        GLib.Variant("(osta{sv})", (SESSION, name, 0, {})))

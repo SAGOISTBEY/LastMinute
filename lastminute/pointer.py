@@ -38,15 +38,19 @@ def _hyprland_screen():
     if isinstance(cursor, dict) and "x" in cursor and "y" in cursor:
         cx, cy = cursor["x"], cursor["y"]
         for m in monitors:
+            if m.get("disabled"):
+                continue
             x, y = m.get("x", 0), m.get("y", 0)
             scale = m.get("scale") or 1
             w = m.get("width", 0) / scale
             h = m.get("height", 0) / scale
+            if m.get("transform", 0) % 2 == 1:
+                w, h = h, w
             if x <= cx < x + w and y <= cy < y + h:
                 found = _screen_by_name(m.get("name"))
                 if found:
                     return found
-    focused = next((m for m in monitors if m.get("focused")), None)
+    focused = next((m for m in monitors if m.get("focused") and not m.get("disabled")), None)
     return _screen_by_name(focused.get("name")) if focused else None
 
 
@@ -93,7 +97,7 @@ class Pointer:
         if self.callback:
             return
         self.callback = callback
-        self.timeout = GLib.timeout_add(400, self._done, "")
+        self.timeout = GLib.timeout_add(400, self._done, "", True)
         self._kwin("/Scripting", SCRIPTING, "loadScript",
                    GLib.Variant("(ss)", (self.file.name, self.name)), self._loaded)
 
@@ -114,10 +118,11 @@ class Pointer:
         invocation.return_value(None)
         self._done(params.unpack()[0])
 
-    def _done(self, name):
+    def _done(self, name, timed_out=False):
         if self.callback:
-            if name:
+            if self.timeout and not timed_out:
                 GLib.source_remove(self.timeout)
+            self.timeout = 0
             self._kwin("/Scripting", SCRIPTING, "unloadScript", GLib.Variant("(s)", (self.name,)))
             callback, self.callback = self.callback, None
             callback(next((s for s in QGuiApplication.screens() if s.name() == name), None))

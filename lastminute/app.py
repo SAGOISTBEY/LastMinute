@@ -54,6 +54,8 @@ def x11_source(name):
     """GStreamer source for one monitor of an X11 session"""
     screens = QGuiApplication.screens()
     s = next((s for s in screens if s.name() == name), QGuiApplication.primaryScreen())
+    if s is None:
+        raise EngineError("No screen found")
     g, scale = s.geometry(), s.devicePixelRatio()
     x, y = g.x(), g.y()
     w, h = round(g.width() * scale) // 2 * 2, round(g.height() * scale) // 2 * 2
@@ -482,7 +484,7 @@ class App:
         self.bar = (None if plain else self._load("Bar.qml")) or self._load("BarPlain.qml")
         if not self.main or not self.bar:
             sys.exit("LastMinute: the interface could not be loaded")
-        self.pointer = Pointer(backend(desktop()))
+        self.pointer = Pointer("" if self.b.x11 else backend(desktop()))
         self.hotkey = self.b.hotkey = Hotkey({BAR: T["open_bar"], SAVE: T["save_now"]}, self.b.x11,
                                              {a: self.b.cfg[k] for a, k in self.b.CONFIG.items()})
         self.hotkey.pressed.connect(self._pressed)

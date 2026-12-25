@@ -1,6 +1,7 @@
 """Screen access through the XDG desktop portal (works on every Wayland desktop).
 The user picks the screen once; the restore token avoids asking again."""
 import os
+import re
 import sys
 
 from gi.repository import Gio, GLib
@@ -9,9 +10,48 @@ from . import APP_ID
 
 BUS, PATH = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
 CAST = "org.freedesktop.portal.ScreenCast"
-
-
 SHORTCUTS = "org.freedesktop.portal.GlobalShortcuts"
+
+_MODS = {
+    "ctrl": "CTRL", "control": "CTRL",
+    "alt": "ALT",
+    "shift": "SHIFT",
+    "meta": "LOGO", "super": "LOGO", "logo": "LOGO",
+}
+_KEYSYMS = {
+    "return": "Return", "enter": "Return",
+    "esc": "Escape", "escape": "Escape",
+    "tab": "Tab",
+    "backspace": "BackSpace",
+    "ins": "Insert", "insert": "Insert",
+    "del": "Delete", "delete": "Delete",
+    "home": "Home", "end": "End",
+    "pgup": "Page_Up", "pageup": "Page_Up", "page_up": "Page_Up",
+    "pgdown": "Page_Down", "pagedown": "Page_Down", "page_down": "Page_Down",
+    "left": "Left", "right": "Right", "up": "Up", "down": "Down",
+    "print": "Print", "pause": "Pause", "scrolllock": "Scroll_Lock",
+    "space": "space", "+": "plus", "plus": "plus", "-": "minus", "minus": "minus",
+}
+
+
+def _trigger(key):
+    if key == "+":
+        mods, last = [], "+"
+    elif key.endswith("++"):
+        mods, last = [m for m in key[:-2].split("+") if m], "+"
+    else:
+        *mods, last = key.split("+")
+    mapped_mods = [_MODS.get(m.lower(), m.upper()) for m in mods]
+    low = last.lower()
+    if low in _KEYSYMS:
+        sym = _KEYSYMS[low]
+    elif re.fullmatch(r"f([1-9]|[12][0-9]|3[0-5])", low):
+        sym = low.upper()
+    elif len(last) == 1 and last.isalpha():
+        sym = low
+    else:
+        sym = last
+    return "+".join(mapped_mods + [sym])
 
 
 def available(interface):
@@ -31,18 +71,29 @@ class Portal:
 
     def __init__(self, on_failed):
         self.on_failed = on_failed
-        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        self.sender = self.bus.get_unique_name()[1:].replace(".", "_")
+        self.bus, self.sender = None, ""
         self.session, self.subs, self.turn = None, [], 0
+
+    def _connect(self):
+        if self.bus is None:
+            self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            self.sender = self.bus.get_unique_name()[1:].replace(".", "_")
+        return self.bus
 
     def _call(self, method, build, done):
         """Calls a portal method; done(results) gets the answer of its Request."""
+        bus = self._connect()
         Portal.count += 1
         token, turn = f"lastminute{os.getpid()}_{Portal.count}", self.turn
         sub = 0
 
+        def drop_sub():
+            if sub in self.subs:
+                self.subs.remove(sub)
+            bus.signal_unsubscribe(sub)
+
         def response(_c, _s, _p, _i, _n, params):
-            self.bus.signal_unsubscribe(sub)
+            drop_sub()
             code, results = params.unpack()
             if turn != self.turn:
                 return
@@ -52,40 +103,43 @@ class Portal:
             else:
                 done(results)
 
-        sub = self.bus.signal_subscribe(BUS, "org.freedesktop.portal.Request", "Response",
-                                        f"{PATH}/request/{self.sender}/{token}", None,
-                                        Gio.DBusSignalFlags.NONE, response)
+        sub = bus.signal_subscribe(BUS, "org.freedesktop.portal.Request", "Response",
+                                   f"{PATH}/request/{self.sender}/{token}", None,
+                                   Gio.DBusSignalFlags.NONE, response)
+        self.subs.append(sub)
 
-        def called(bus, res):
+        def called(c, res):
             try:
-                bus.call_finish(res)
+                c.call_finish(res)
             except GLib.Error as e:
-                bus.signal_unsubscribe(sub)
+                drop_sub()
                 print("portal:", e.message, file=sys.stderr)
                 if turn == self.turn:
                     self.close()
                     self.on_failed(False)
 
-        self.bus.call(BUS, PATH, self.interface, method, build(GLib.Variant("s", token)), None,
-                      Gio.DBusCallFlags.NONE, -1, None, called)
+        bus.call(BUS, PATH, self.interface, method, build(GLib.Variant("s", token)), None,
+                 Gio.DBusCallFlags.NONE, -1, None, called)
 
     def _create(self, done):
         self._call("CreateSession", lambda t: GLib.Variant("(a{sv})", ({
             "handle_token": t, "session_handle_token": t},)), done)
 
     def _listen(self, interface, name, path, callback):
-        self.subs.append(self.bus.signal_subscribe(BUS, interface, name, path, None,
-                                                   Gio.DBusSignalFlags.NONE, callback))
+        bus = self._connect()
+        self.subs.append(bus.signal_subscribe(BUS, interface, name, path, None,
+                                              Gio.DBusSignalFlags.NONE, callback))
 
     def close(self):
         self.turn += 1
-        for sub in self.subs:
-            self.bus.signal_unsubscribe(sub)
+        if self.bus is not None:
+            for sub in self.subs:
+                self.bus.signal_unsubscribe(sub)
+            if self.session:
+                self.bus.call(BUS, self.session, "org.freedesktop.portal.Session", "Close", None, None,
+                              Gio.DBusCallFlags.NONE, -1, None, None)
         self.subs = []
-        if self.session:
-            self.bus.call(BUS, self.session, "org.freedesktop.portal.Session", "Close", None, None,
-                          Gio.DBusCallFlags.NONE, -1, None, None)
-            self.session = None
+        self.session = None
 
 
 class ScreenCast(Portal):
@@ -154,16 +208,15 @@ class Shortcuts(Portal):
                 on_bound(action, "")
         super().__init__(failed)
         try:                     # tells the portal who we are; missing in old versions
-            self.bus.call_sync(BUS, PATH, "org.freedesktop.host.portal.Registry", "Register",
-                               GLib.Variant("(sa{sv})", (APP_ID, {})), None, Gio.DBusCallFlags.NONE, 3000, None)
+            self._connect().call_sync(BUS, PATH, "org.freedesktop.host.portal.Registry", "Register",
+                                      GLib.Variant("(sa{sv})", (APP_ID, {})), None, Gio.DBusCallFlags.NONE, 3000, None)
         except GLib.Error:
             pass
 
         def entry(action, text, key):
             d = {"description": GLib.Variant("s", text)}
             if key:
-                *mods, last = key.split("+")
-                d["preferred_trigger"] = GLib.Variant("s", "+".join([m.upper() for m in mods] + [last.lower()]))
+                d["preferred_trigger"] = GLib.Variant("s", _trigger(key))
             return action, d
 
         def bind(results):

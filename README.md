@@ -1,6 +1,6 @@
 # LastMinute
 
-🇬🇧 English · [🇹🇷 Türkçe](README.tr.md)
+🇬🇧 **English** · [🇹🇷 Türkçe](README.tr.md)
 
 **Something great just happened on your screen? Press Alt+Z and save the last minute.**
 

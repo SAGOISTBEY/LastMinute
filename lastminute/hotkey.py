@@ -74,8 +74,13 @@ class Hotkey(QObject):
             self.impl = Shortcuts([(a, t, self.keys[a]) for a, t in self.texts.items()],
                                   self.pressed.emit, self.bound.emit)
             return
-        if "KDE" in desktop() and not self.impl.ok and self.x11:
-            self.impl = X11Keys(self.pressed.emit)
+        if "KDE" in desktop() and not self.impl.ok:
+            if self.x11:
+                self.impl = X11Keys(self.pressed.emit)
+            elif available(SHORTCUTS):
+                self.impl = Shortcuts([(a, t, self.keys[a]) for a, t in self.texts.items()],
+                                      self.pressed.emit, self.bound.emit)
+                return
         if self.impl is None or not self.impl.ok:
             self.impl = None
             for a in self.texts:

@@ -1,6 +1,9 @@
 """Finds the screen with the mouse pointer. Wayland hides the pointer from
-applications, so KDE's window manager is asked with a tiny script."""
+applications, so KDE (KWin), Hyprland (hyprctl), and Sway (swaymsg) are queried
+when available; otherwise the compositor chooses the monitor."""
+import json
 import os
+import subprocess
 import tempfile
 
 from gi.repository import Gio, GLib
@@ -13,10 +16,58 @@ callDBus("%s", "/lastminute/pointer", "lastminute.Pointer", "Screen", s.name);""
 KWIN, SCRIPTING = "org.kde.KWin", "org.kde.kwin.Scripting"
 
 
+def _screen_by_name(name):
+    if not name:
+        return None
+    return next((s for s in QGuiApplication.screens() if s.name() == name), None)
+
+
+def _run_json(cmd):
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=0.5, check=True).stdout
+        return json.loads(out)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _hyprland_screen():
+    monitors = _run_json(["hyprctl", "-j", "monitors"])
+    if not isinstance(monitors, list) or not monitors:
+        return None
+    cursor = _run_json(["hyprctl", "-j", "cursorpos"])
+    if isinstance(cursor, dict) and "x" in cursor and "y" in cursor:
+        cx, cy = cursor["x"], cursor["y"]
+        for m in monitors:
+            x, y = m.get("x", 0), m.get("y", 0)
+            scale = m.get("scale") or 1
+            w = m.get("width", 0) / scale
+            h = m.get("height", 0) / scale
+            if x <= cx < x + w and y <= cy < y + h:
+                found = _screen_by_name(m.get("name"))
+                if found:
+                    return found
+    focused = next((m for m in monitors if m.get("focused")), None)
+    return _screen_by_name(focused.get("name")) if focused else None
+
+
+def _sway_screen():
+    outputs = _run_json(["swaymsg", "-t", "get_outputs"])
+    if not isinstance(outputs, list):
+        return None
+    focused = next((o for o in outputs if o.get("focused")), None)
+    return _screen_by_name(focused.get("name")) if focused else None
+
+
 class Pointer:
-    def __init__(self, kde):
+    def __init__(self, backend):
+        """backend: bool (True = KDE KWin) or pointer backend name."""
+        if isinstance(backend, bool):
+            backend = "kwin" if backend else "compositor"
+        elif hasattr(backend, "pointer_backend"):
+            backend = backend.pointer_backend
+        self.backend = backend
         self.callback, self.timeout, self.file = None, 0, None
-        if not kde:
+        if self.backend != "kwin":
             return
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
@@ -31,6 +82,10 @@ class Pointer:
 
     def find(self, callback):
         """callback(QScreen or None); None = the desktop decides"""
+        if self.backend == "hyprland":
+            return callback(_hyprland_screen())
+        if self.backend == "sway":
+            return callback(_sway_screen())
         if self.file is None:
             wayland = QGuiApplication.platformName() == "wayland"
             return callback(None if wayland else QGuiApplication.screenAt(QCursor.pos()))

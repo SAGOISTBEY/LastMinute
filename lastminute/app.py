@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QS
 
 from . import APP_ID, APP_NAME, __version__, cli
 from .config import Config
+from .desktop import detect as detect_desktop
 from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder
 from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
 from .i18n import LANGUAGES, T, duration, load, locale
@@ -474,12 +475,12 @@ class App:
         ctx.setContextProperty("T", dict(T))
         self.b.languageChanged.connect(self._language)
         self.main = self._load("Main.qml")
-        # these desktops do not support layer-shell windows
-        plain = self.b.x11 or not {"GNOME", "UNITY", "X-CINNAMON", "PANTHEON", "BUDGIE"}.isdisjoint(desktop())
+        info = detect_desktop(x11_override=self.b.x11)
+        plain = self.b.x11 or not info.layer_shell
         self.bar = (None if plain else self._load("Bar.qml")) or self._load("BarPlain.qml")
         if not self.main or not self.bar:
             sys.exit("LastMinute: the interface could not be loaded")
-        self.pointer = Pointer("KDE" in desktop())
+        self.pointer = Pointer(info.pointer_backend)
         self.hotkey = self.b.hotkey = Hotkey({BAR: T["open_bar"], SAVE: T["save_now"]}, self.b.x11,
                                              {a: self.b.cfg[k] for a, k in self.b.CONFIG.items()})
         self.hotkey.pressed.connect(self._pressed)

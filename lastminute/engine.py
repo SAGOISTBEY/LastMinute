@@ -217,6 +217,7 @@ class Recorder:
         self._reset()
         self.links, self.probe = [], None
         self.volumes = [1.0, 1.0]
+        self._pending_devices = {}
 
     def _reset(self):
         self.last_key_request = 0
@@ -227,6 +228,8 @@ class Recorder:
     def start(self, source, fps=60, system_audio=True, microphone=False, encoder=None):
         """source: GStreamer launch text that delivers raw video.
         system_audio, microphone: False, True (default device) or a device name"""
+        if not isinstance(fps, int) or isinstance(fps, bool) or fps <= 0:
+            raise EngineError("Invalid frame rate")
         self.stop()
         _, enc, raw, conv = pick_encoder(encoder)
         video = (f"{source} ! identity name=limit silent=true "
@@ -234,6 +237,7 @@ class Recorder:
                  f"! {conv} ! capsfilter name=size caps=\"{raw}\" ! {enc} "
                  "! h264parse ! video/x-h264,stream-format=avc,alignment=au "
                  "! appsink name=v sync=false emit-signals=true ")
+        self._pending_devices = {}
         sound = self._audio_text(system_audio, microphone)
         # without a sound server the picture alone is better than nothing
         for text in ([video + sound] if sound else []) + [video]:
@@ -247,6 +251,10 @@ class Recorder:
             pipe = Gst.parse_launch(text)
         except Exception as e:
             raise EngineError(str(e)) from e
+        for kind, dev in self._pending_devices.items():
+            src = pipe.get_by_name(f"snd{kind}")
+            if src:
+                src.set_property("device", dev)
         self.pipeline = pipe
         for name, track in (("v", self.video), ("a", self.audio)):
             sink = pipe.get_by_name(name)
@@ -285,6 +293,8 @@ class Recorder:
     def _limit_rate(self, pad, fps):
         """Drops frames above fps. videorate's max-rate has no effect on screen
         streams, because their frame rate is variable."""
+        if fps <= 0:
+            raise EngineError("Invalid frame rate")
         period, due = SECOND // fps, 0
 
         def probe(_pad, info):
@@ -307,6 +317,7 @@ class Recorder:
             element.set_property("volume", volume)
 
     def _audio_text(self, system, mic):
+        self._pending_devices = {}
         codec = pick_audio()
         if not (system or mic) or not codec or not has("pulsesrc"):
             return ""
@@ -315,16 +326,19 @@ class Recorder:
                 "! appsink name=a sync=false emit-signals=true ")
         sources = []
         if isinstance(system, str):
-            sources.append((SPEAKER, f'device="{system}.monitor"'))
+            self._pending_devices[SPEAKER] = f"{system}.monitor"
+            sources.append((SPEAKER, ""))
         elif system:
             # PipeWire follows the default device, also when it changes later
             sources.append((SPEAKER, 'stream-properties="props,stream.capture.sink=(string)true"'
                             if _on_pipewire() else 'device="@DEFAULT_MONITOR@"'))
         if mic:
+            chosen = isinstance(mic, str)
+            if chosen:
+                self._pending_devices[MIC] = mic
             # When a chosen microphone is unplugged, PipeWire would silently go on with
             # another one. Nobody expects that, so this one must fail instead.
-            sources.append((MIC, f'device="{mic}" stream-properties="props,node.dont-reconnect=(string)true"'
-                            if isinstance(mic, str) else ""))
+            sources.append((MIC, 'stream-properties="props,node.dont-reconnect=(string)true"' if chosen else ""))
         for kind, src in sources:
             text += (f"pulsesrc name=snd{kind} {src} provide-clock=false client-name=LastMinute "
                      f"! queue ! audioconvert ! audioresample ! {pcm} "
@@ -396,9 +410,10 @@ class Recorder:
             for sink, link in self.links:
                 sink.disconnect(link)
             self.links = []
-            pad, probe = self.probe
-            pad.remove_probe(probe)
-            self.probe = None
+            if self.probe:
+                pad, probe = self.probe
+                pad.remove_probe(probe)
+                self.probe = None
         with self.lock:
             self.video, self.audio = Track(), Track()
             for m in self.moments:             # nothing more will come

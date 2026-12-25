@@ -192,6 +192,7 @@ class KdeKeys:
             pass
 
     def navigate(self, on):
+        freed = False
         try:
             if on:
                 self._guard()
@@ -200,11 +201,24 @@ class KdeKeys:
                     self._put(a, int(key) | (KEYPAD if key == Qt.Key_Enter else 0), self.PRESENT | self.OVERWRITE)
             else:
                 self._forget_navigation()
+                freed = True
         except GLib.Error as e:
             print("hotkey:", e.message, file=sys.stderr)
         if not on and self.guard:
-            self.guard.stdin.close()
-            self.guard.wait()
+            try:
+                if freed:                 # otherwise the guard has to do it
+                    self.guard.stdin.write(b"ok\n")
+                    self.guard.stdin.flush()
+            except OSError:
+                pass
+            try:
+                self.guard.stdin.close()
+            except OSError:
+                pass
+            try:
+                self.guard.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass                      # it goes on without us
             self.guard = None
 
     def _forget_navigation(self):
@@ -218,8 +232,10 @@ class KdeKeys:
             return
         calls = "; ".join(f"gdbus call --session --dest {self.BUS} --object-path {self.PATH} "
                           f"--method {self.IFACE}.unregister {APP_ID} {a}" for a in NAV)
-        self.guard = subprocess.Popen(["sh", "-c", f"trap '' INT TERM HUP; read x; {calls}"], stdin=subprocess.PIPE,
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.guard = subprocess.Popen(
+            ["sh", "-c", f'trap "" INT TERM HUP; read x && [ "$x" = ok ] && exit 0; {calls}'],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True)
 
     def close(self):
         self.navigate(False)

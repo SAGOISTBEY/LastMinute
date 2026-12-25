@@ -309,7 +309,10 @@ class Backend(QObject):
                 return
             self.cfg["screen"] = name
         self.cfg["token"] = ""
-        self.start()
+        self.cfg.save()
+        # on Wayland only start() makes the desktop ask for the screen
+        if not self.x11 or self.state != "stopped":
+            self.start()
 
     @Slot(bool)
     def setAutostart(self, on):

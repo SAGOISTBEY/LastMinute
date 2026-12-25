@@ -10,6 +10,10 @@ sh install.sh || fail install
 python=~/.local/share/lastminute-app/venv/bin/python; [ -x "$python" ] || python=python3
 QT_QPA_PLATFORM=offscreen dbus-run-session "$python" tests/test_ui.py 2>&1 | tail -4 | cut -c1-200
 [ "${PIPESTATUS[0]}" = 0 ] || fail interface
+dbus-run-session "$python" tests/test_portal.py || fail portal
+if [ -f tests/test_bugs.py ]; then
+    "$python" tests/test_bugs.py || fail bugs
+fi
 pulseaudio --daemonize --exit-idle-time=-1 --load="module-native-protocol-unix" --load="module-null-sink" -n 2>/dev/null
 [ -e /lock ] && exec 9>>/lock && flock 9          # one container after the other
 python3 tests/test_engine.py 2>&1 | tail -6 | cut -c1-150

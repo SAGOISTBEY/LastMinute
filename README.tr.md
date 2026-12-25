@@ -1,6 +1,6 @@
 # LastMinute
 
-[🇬🇧 English](README.md) · 🇹🇷 Türkçe
+[🇬🇧 English](README.md) · 🇹🇷 **Türkçe**
 
 **Ekranında az önce harika bir şey mi oldu? Alt+Z'ye bas ve son dakikayı kaydet.**
 

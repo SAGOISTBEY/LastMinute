@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LastMinute
+Comment=Save the last minute of your screen
+Comment[de]=Die letzte Minute deines Bildschirms speichern
+Comment[tr]=Ekranının son dakikasını kaydet
+Icon=lastminute
+Exec=lastminute
+Categories=AudioVideo;Recorder;

@@ -72,6 +72,8 @@ Later, `lastminute --update` installs the newest release and restarts the app, a
 `lastminute --uninstall` removes it (your clips and settings stay). Coming from 0.2.0:
 run `git pull` and `./install.sh` once more.
 
+On Arch you can build a package instead: `cd packaging/arch && makepkg -si`
+
 On Wayland your desktop asks once which screen may be recorded.
 
 | Command | |

@@ -1,4 +1,4 @@
-"""Finding the screen on Hyprland and Sway: python3 tests/test_pointer.py"""
+"""Finding the screen on Hyprland and Sway, choosing the hotkeys: python3 tests/test_pointer.py"""
 import json
 import os
 import sys
@@ -65,6 +65,20 @@ class PointerTests(unittest.TestCase):
             got = []
             P.Pointer("sway").find(got.append)
             self.assertIsNone(got[0])
+
+    def test_hotkey_fallback(self):
+        """Without KDE's own hotkeys the portal is asked; on X11 the keys are grabbed."""
+        from lastminute import hotkey as H
+        for x11, want in ((False, "Shortcuts"), (True, "X11Keys")):
+            with mock.patch.object(H, "desktop", return_value=["KDE"]), \
+                    mock.patch.object(H, "KdeKeys", return_value=mock.Mock(ok=False)), \
+                    mock.patch.object(H, "available", return_value=True), \
+                    mock.patch.object(H, "Shortcuts"), mock.patch.object(H, "X11Keys"):
+                keys = H.Hotkey({"toggle-bar": "Open"}, x11, {"toggle-bar": ""})
+                keys.bound.connect(lambda *_: None)
+                getattr(H, want).return_value.first.return_value = 0
+                keys.start()
+                self.assertIs(keys.impl, getattr(H, want).return_value)
 
 
 if __name__ == "__main__":

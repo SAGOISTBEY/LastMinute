@@ -72,6 +72,8 @@ Sonrasında `lastminute --update` en yeni sürümü kurup uygulamayı yeniden ba
 `lastminute --uninstall` uygulamayı kaldırır (kliplerin ve ayarların kalır). 0.2.0'dan
 geçerken bir kez daha `git pull` ve `./install.sh` çalıştır.
 
+Arch'ta bunun yerine paket de yapabilirsin: `cd packaging/arch && makepkg -si`
+
 Wayland'da masaüstün, hangi ekranın kaydedilebileceğini bir kez sorar.
 
 | Komut | |

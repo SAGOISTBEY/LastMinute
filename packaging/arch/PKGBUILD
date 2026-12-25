@@ -1,0 +1,30 @@
+# Build and install: makepkg -si
+pkgname=lastminute
+pkgver=0.3.1
+pkgrel=1
+pkgdesc="Instant replay for Linux: saves the last minutes of your screen"
+arch=(any)
+url="https://github.com/SAGOISTBEY/LastMinute"
+license=(MIT)
+depends=(python python-gobject pyside6 gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly
+         gst-libav gst-plugin-pipewire hicolor-icon-theme)
+makedepends=(git)
+optdepends=('gst-plugin-va: encoding on AMD and Intel graphics cards'
+            'layer-shell-qt: bar above fullscreen games on Wayland'
+            'libpulse: records the sound of the default speakers on PipeWire')
+source=("git+$url.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+package() {
+    cd LastMinute
+    install -d "$pkgdir/usr/lib/lastminute"
+    cp -r lastminute run.py "$pkgdir/usr/lib/lastminute/"
+    python -m compileall -q -s "$pkgdir" "$pkgdir/usr/lib/lastminute/lastminute"
+    install -Dm755 /dev/stdin "$pkgdir/usr/bin/lastminute" <<'SH'
+#!/bin/sh
+exec /usr/bin/python3 /usr/lib/lastminute/run.py "$@"
+SH
+    install -Dm644 packaging/lastminute.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 lastminute/ui/lastminute.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}

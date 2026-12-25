@@ -120,7 +120,15 @@ def unpack(archive, folder):
     return found[0]
 
 
+def packaged():
+    """Installed by a package manager, not by install.sh"""
+    return not os.access(ROOT, os.W_OK) or ROOT.startswith("/usr/")
+
+
 def update():
+    if packaged():
+        print("LastMinute came with your package manager, please update it there", file=sys.stderr)
+        return 1
     if os.path.exists(os.path.join(ROOT, ".git")):
         print("This is a git clone, update it with: git pull && ./install.sh", file=sys.stderr)
         return 1
@@ -143,6 +151,9 @@ def update():
 
 
 def uninstall():
+    if packaged():
+        print("LastMinute came with your package manager, please remove it there", file=sys.stderr)
+        return 1
     script = os.path.join(ROOT, "install.sh")
     if not os.path.exists(script):
         print("install.sh is missing, take the one from the source code", file=sys.stderr)

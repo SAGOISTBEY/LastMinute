@@ -70,7 +70,7 @@ class Hotkey(QObject):
             self.impl = KdeKeys(self.texts, self.pressed.emit, self.bound.emit)
         elif self.x11:
             self.impl = X11Keys(self.pressed.emit)
-        elif available(SHORTCUTS):
+        if not self.x11 and not (self.impl and self.impl.ok) and available(SHORTCUTS):
             self.impl = Shortcuts([(a, t, self.keys[a]) for a, t in self.texts.items()],
                                   self.pressed.emit, self.bound.emit)
             return

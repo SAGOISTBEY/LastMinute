@@ -297,7 +297,9 @@ class Backend(QObject):
                 return
             self.cfg["screen"] = name
         self.cfg["token"] = ""
-        self.start()
+        self.cfg.save()
+        if self.state != "stopped":
+            self.start()
 
     @Slot(bool)
     def setAutostart(self, on):

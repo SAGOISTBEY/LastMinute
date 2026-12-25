@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 
 from . import APP_ID
 
@@ -25,10 +26,24 @@ class Config(dict):
             self.update({k: v for k, v in saved.items() if k in self and type(v) is type(self[k])})
         except (OSError, ValueError, AttributeError):
             pass
+        if self["fps"] <= 0:
+            self["fps"] = 60
+        if self["seconds"] <= 0:
+            self["seconds"] = 60
+        if self["height"] < 0:
+            self["height"] = 0
+        self["speaker_volume"] = max(0, min(200, self["speaker_volume"]))
+        self["mic_volume"] = max(0, min(200, self["mic_volume"]))
 
     def save(self):
         os.makedirs(DIR, exist_ok=True)
-        with open(FILE + ".tmp", "w") as f:
-            json.dump(self, f, indent=1)
-        os.chmod(FILE + ".tmp", 0o600)      # contains the screen permission token
-        os.replace(FILE + ".tmp", FILE)
+        fd, tmp = tempfile.mkstemp(prefix=".config.", suffix=".tmp", dir=DIR)
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(self, f, indent=1)
+            os.chmod(tmp, 0o600)      # contains the screen permission token
+            os.replace(tmp, FILE)
+        except Exception:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise

@@ -11,9 +11,11 @@ python=~/.local/share/lastminute-app/venv/bin/python; [ -x "$python" ] || python
 QT_QPA_PLATFORM=offscreen dbus-run-session "$python" tests/test_ui.py 2>&1 | tail -4 | cut -c1-200
 [ "${PIPESTATUS[0]}" = 0 ] || fail interface
 dbus-run-session "$python" tests/test_portal.py || fail portal
-if [ -f tests/test_bugs.py ]; then
-    "$python" tests/test_bugs.py || fail bugs
-fi
+for extra in tests/test_bugs.py tests/test_mp4.py tests/test_engine_advanced.py tests/test_desktops.py; do
+    if [ -f "$extra" ]; then
+        "$python" "$extra" || fail "$(basename "$extra")"
+    fi
+done
 pulseaudio --daemonize --exit-idle-time=-1 --load="module-native-protocol-unix" --load="module-null-sink" -n 2>/dev/null
 [ -e /lock ] && exec 9>>/lock && flock 9          # one container after the other
 python3 tests/test_engine.py 2>&1 | tail -6 | cut -c1-150

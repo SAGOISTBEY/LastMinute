@@ -75,5 +75,14 @@
   "key_elsewhere": "Your desktop decides: change it in its settings",
   "in_bar": "While the bar is open",
   "in_bar_info": "The game stays in fullscreen",
-  "close": "Close"
+  "close": "Close",
+  "slow": "too slow",
+  "slow_info": "Your computer cannot keep up, the clip may stutter. Choose fewer frames per second.",
+  "nomic": "Recording without microphone",
+  "nomic_info": "The chosen microphone is not connected. LastMinute does not switch to another one.",
+  "unplugged": "Not connected",
+  "strict": "Remove hidden pictures",
+  "strict_info": "Original resolution: up to a second before the clip stays hidden in the file. On: it is removed, saving takes longer.",
+  "finishing": "Finishing your clips …",
+  "finishing_info": "LastMinute closes as soon as they are saved."
 }

@@ -7,9 +7,13 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from lastminute.engine import Recorder, audio_devices  # noqa: E402
+from lastminute.engine import Recorder, audio_devices, pick_encoder  # noqa: E402
 
-SRC = "videotestsrc is-live=true pattern=ball ! video/x-raw,format=NV12,width=2560,height=1440,framerate=75/1"
+# the processor alone may be too slow for 1440p; that case belongs to test_saving.py
+SOFT = pick_encoder(os.environ.get("ENCODER"))[0] in ("x264enc", "openh264enc")
+WIDTH, HEIGHT, MIDDLE, SMALL = (1280, 720, 540, 360) if SOFT else (2560, 1440, 1080, 720)
+SRC = ("videotestsrc is-live=true pattern=ball "
+       f"! video/x-raw,format=NV12,width={WIDTH},height={HEIGHT},framerate=75/1")
 
 
 def probe(path):
@@ -24,7 +28,7 @@ def main():
     print("speakers:", speakers, "microphones:", mics)
     assert speakers, "no speakers found"
     errors = []
-    r = Recorder(seconds=5, on_error=lambda text, sound: errors.append(text))
+    r = Recorder(seconds=5, on_error=lambda text, source: errors.append(text))
     try:
         run(r)
     finally:
@@ -57,7 +61,7 @@ def exact(r, d):
         assert 0 <= full[5] - asked < 5e6, "does not end at the press"
         assert full[5] - full[0][-1][0] < 40e6, "the last pictures are missing"
         a, b, c = (os.path.join(d, n) for n in ("full.mp4", "part.mp4", "small.mp4"))
-        r.write(full, a), r.write(part, b), r.write(part, c, 720)
+        r.write(full, a), r.write(part, b), r.write(part, c, SMALL)
         want = sum(1 for x in full[0] if x[0] >= part[4])
         (long, _), (short, times), (small, _) = pictures(a), pictures(b), pictures(c)
         lengths = [float(s["duration"]) for f in (b, c) for s in probe(f)]
@@ -74,7 +78,7 @@ def run(r):
     print("buffered %.1f s, %.1f MB, %s" % (r.buffered(), r.memory() / 1e6, r.size()))
     assert 4.9 <= r.buffered() <= 5.0
     with tempfile.TemporaryDirectory() as d:
-        for height, want in ((None, 1440), (1080, 1080), (720, 720), (2160, 1440)):
+        for height, want in ((None, HEIGHT), (MIDDLE, MIDDLE), (SMALL, SMALL), (2160, HEIGHT)):
             t = time.time()
             streams = probe(r.save(os.path.join(d, f"{height}.mp4"), height))
             print(height, "-> %.1f s" % (time.time() - t), streams)

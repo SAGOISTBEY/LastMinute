@@ -67,8 +67,10 @@ sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstre
 git clone https://github.com/SAGOISTBEY/LastMinute.git
 cd LastMinute
 ./install.sh              # for your user only, no root
-./install.sh --uninstall  # keeps clips and settings
 ```
+Later, `lastminute --update` installs the newest release and restarts the app, and
+`lastminute --uninstall` removes it (your clips and settings stay). Coming from 0.2.0:
+run `git pull` and `./install.sh` once more.
 
 On Wayland your desktop asks once which screen may be recorded.
 
@@ -77,7 +79,11 @@ On Wayland your desktop asks once which screen may be recorded.
 | `lastminute` | open the app |
 | `lastminute --toggle` | open or close the bar |
 | `lastminute --save` | save right away |
-| `lastminute --quit` | quit |
+| `lastminute --quit` | quit, after clips that are being saved are finished |
+| `lastminute --status` | what the app is doing, e.g. `recording (58s buffered)`; add `--json` for status bars |
+| `lastminute --doctor` | checks your computer; please add its output to bug reports |
+| `lastminute --update` | install the newest release |
+| `lastminute --uninstall` | remove the app |
 
 ## What works where
 
@@ -103,10 +109,16 @@ Tested so far:
 - One screen is recorded at a time. Screens wider than 4096 pixels are scaled down.
 - The buffer uses at most an eighth of your RAM; if that is full, long clips get shorter.
 - Clips end at the moment you press save and are exactly as long as chosen. In the
-  original resolution this uses an MP4 edit list; a player that ignores those shows up to
-  about a second more at the start.
+  original resolution this uses an MP4 edit list: up to about a second from before the clip
+  stays hidden in the file, and a player that ignores edit lists shows it. Turn on *General →
+  Remove hidden pictures* if that matters when you share clips; saving then takes longer.
+- If the microphone you chose is unplugged, LastMinute records without it and tells you.
+  It never switches to another microphone by itself (with PipeWire).
+- If your computer is too slow for the recording, the app says so. Choose fewer frames per
+  second then.
 - Without a supported graphics card the processor encodes, which costs more power.
-- Everything stays on your computer. The app does not use the network.
+- Everything stays on your computer. Only `lastminute --update` uses the network: it asks
+  GitHub for the newest release.
 
 ## How it works
 
@@ -117,6 +129,8 @@ the interface. `./run.py` starts it without installing.
 ```sh
 python3 tests/test_ui.py                          # opens every tab, in Turkish (i and İ are special)
 python3 tests/test_engine.py                      # recording and saving (needs ffmpeg)
+python3 tests/test_saving.py                      # slow encoders, clean cuts, lost microphones
+dbus-run-session python3 tests/test_cli.py        # install, update, commands, uninstall
 dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey
 python3 tests/kwin_test.py                        # a fullscreen game keeps the focus (KDE, invisible)
 tests/distros.sh                                  # everything on four distributions (podman)

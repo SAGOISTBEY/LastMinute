@@ -145,6 +145,7 @@ Window {
                     icon: "globe"; title: T.language; info: T.language_info
                     Picker { menu: popup; implicitWidth: 200; choices: backend.languages; value: backend.language; onChosen: v => backend.setLanguage(v) }
                 }
+                Card { icon: "video"; title: T.strict; info: T.strict_info; Switch { on: backend.strict; onToggled: backend.set("strict", !backend.strict) } }
                 Card { icon: "power"; title: T.autostart; info: T.autostart_info; Switch { on: backend.autostart; onToggled: backend.setAutostart(!backend.autostart) } }
             }
 

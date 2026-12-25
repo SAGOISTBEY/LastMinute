@@ -67,8 +67,10 @@ sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstre
 git clone https://github.com/SAGOISTBEY/LastMinute.git
 cd LastMinute
 ./install.sh              # yalnızca senin kullanıcın için, root gerekmez
-./install.sh --uninstall  # klipler ve ayarlar kalır
 ```
+Sonrasında `lastminute --update` en yeni sürümü kurup uygulamayı yeniden başlatır,
+`lastminute --uninstall` uygulamayı kaldırır (kliplerin ve ayarların kalır). 0.2.0'dan
+geçerken bir kez daha `git pull` ve `./install.sh` çalıştır.
 
 Wayland'da masaüstün, hangi ekranın kaydedilebileceğini bir kez sorar.
 
@@ -77,7 +79,11 @@ Wayland'da masaüstün, hangi ekranın kaydedilebileceğini bir kez sorar.
 | `lastminute` | uygulamayı açar |
 | `lastminute --toggle` | çubuğu açar veya kapatır |
 | `lastminute --save` | hemen kaydeder |
-| `lastminute --quit` | uygulamadan çıkar |
+| `lastminute --quit` | kaydedilen klipler bitince uygulamadan çıkar |
+| `lastminute --status` | uygulamanın durumu, ör. `recording (58s buffered)`; durum çubukları için `--json` ekle |
+| `lastminute --doctor` | bilgisayarını kontrol eder; hata bildirirken çıktısını ekle |
+| `lastminute --update` | en yeni sürümü kurar |
+| `lastminute --uninstall` | uygulamayı kaldırır |
 
 ## Nerede ne çalışır
 
@@ -103,10 +109,16 @@ Wayland'da masaüstün, hangi ekranın kaydedilebileceğini bir kez sorar.
 - Aynı anda tek ekran kaydedilir. 4096 pikselden geniş ekranlar küçültülür.
 - Bellek, RAM'inin en fazla sekizde birini kullanır; dolarsa uzun klipler kısalır.
 - Klipler, Kaydet'e bastığın anda biter ve tam seçtiğin uzunluktadır. Orijinal çözünürlükte
-  bunun için bir MP4 düzenleme listesi (edit list) kullanılır; bunu dikkate almayan
-  oynatıcılar başta en fazla bir saniye kadar fazlasını gösterir.
+  bunun için bir MP4 düzenleme listesi (edit list) kullanılır: klipten önceki en fazla bir
+  saniye dosyada gizli kalır ve bu listeyi dikkate almayan oynatıcılar onu gösterir. Klip
+  paylaşırken bu senin için önemliyse *Genel → Gizli görüntüleri sil* ayarını aç; kaydetmek
+  o zaman daha uzun sürer.
+- Seçtiğin mikrofon çıkarılırsa LastMinute onsuz kaydeder ve sana haber verir. Kendiliğinden
+  başka bir mikrofona geçmez (PipeWire ile).
+- Bilgisayarın kayıt için çok yavaşsa uygulama bunu söyler. O zaman saniyede daha az kare seç.
 - Desteklenen bir ekran kartı yoksa kodlamayı işlemci yapar, bu daha fazla güç harcar.
-- Her şey bilgisayarında kalır. Uygulama interneti kullanmaz.
+- Her şey bilgisayarında kalır. İnterneti yalnızca `lastminute --update` kullanır: GitHub'a
+  en yeni sürümü sorar.
 
 ## Nasıl çalışır
 
@@ -117,6 +129,8 @@ arayüzdür. `./run.py` uygulamayı kurmadan başlatır.
 ```sh
 python3 tests/test_ui.py                          # bütün sekmeleri Türkçe açar (i ve İ özeldir)
 python3 tests/test_engine.py                      # kayıt ve kaydetme (ffmpeg gerekir)
+python3 tests/test_saving.py                      # yavaş kodlayıcı, temiz kesim, çıkarılan mikrofon
+dbus-run-session python3 tests/test_cli.py        # kurulum, güncelleme, komutlar, kaldırma
 dbus-run-session python3 tests/test_portal.py     # ekran izni ve kısayol
 python3 tests/kwin_test.py                        # tam ekran oyun odağı kaybetmez (KDE, görünmez)
 tests/distros.sh                                  # dört dağıtımda hepsi (podman)

@@ -5,6 +5,8 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 dest="$data/lastminute-app"
 bin="$HOME/.local/bin/lastminute"
 desktop="$data/applications/lastminute.desktop"
+here="$(cd "$(dirname "$0")" && pwd)"
+version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$1/lastminute/__init__.py" 2>/dev/null || true; }
 if [ "${1:-}" = "--uninstall" ]; then
     if [ -x "$bin" ]; then "$bin" --quit 2>/dev/null || true; fi
     rm -rf "$dest"
@@ -18,6 +20,7 @@ fail() {
     echo "The README lists the packages for your distribution." >&2
     exit 1
 }
+[ "$here" != "$dest" ] || fail "LastMinute is already installed. To update it: $bin --update"
 command -v python3 >/dev/null || fail "Missing: python3"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || fail "Python 3.9 or newer is needed"
 python3 - <<'PY' || fail "Install the missing parts first."
@@ -43,7 +46,7 @@ for e, why in (("pipewiresrc", "recording on Wayland"), ("pulsesrc", "sound")):
         print("Note: %s is missing, no %s" % (e, why))
 PY
 
-here="$(cd "$(dirname "$0")" && pwd)"
+old="$(version "$dest")"
 mkdir -p "$dest" "$(dirname "$bin")" "$(dirname "$desktop")"
 python=python3
 check='import PySide6.QtQuick, PySide6.QtWidgets, PySide6.QtNetwork, shiboken6'
@@ -57,7 +60,7 @@ if ! python3 -c "$check" 2>/dev/null; then
     fi
 fi
 rm -rf "$dest/lastminute"
-cp -r "$here/lastminute" "$here/run.py" "$dest/"
+cp -r "$here/lastminute" "$here/run.py" "$here/install.sh" "$dest/"
 find "$dest/lastminute" -name __pycache__ -type d -prune -exec rm -rf {} +
 cat > "$bin" <<SH
 #!/bin/sh
@@ -75,4 +78,21 @@ Icon=$dest/lastminute/ui/lastminute.png
 Exec="$bin"
 Categories=AudioVideo;Recorder;
 DESK
-echo "Installed. Start LastMinute from the menu or with: $bin"
+new="$(version "$dest")"
+if [ -z "$old" ]; then echo "Installed LastMinute $new."
+elif [ "$old" = "$new" ]; then echo "LastMinute $new was installed again."
+else echo "Updated LastMinute $old -> $new."
+fi
+# a running app would go on with the old version; --quit waits for clips being saved
+if "$bin" --quit 2>/dev/null; then
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        if command -v setsid >/dev/null; then setsid "$bin" --hidden >/dev/null 2>&1 &
+        else "$bin" --hidden >/dev/null 2>&1 &
+        fi
+        echo "LastMinute was restarted (the buffer starts again)."
+    else
+        echo "LastMinute was closed, please start it again."
+    fi
+else
+    echo "Start LastMinute from the menu or with: $bin"
+fi

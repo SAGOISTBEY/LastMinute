@@ -75,5 +75,14 @@
   "key_elsewhere": "Géré par le bureau : modifiez dans ses paramètres",
   "in_bar": "Quand la barre est ouverte",
   "in_bar_info": "Le jeu reste en plein écran",
-  "close": "Fermer"
+  "close": "Fermer",
+  "slow": "trop lent",
+  "slow_info": "Ton ordinateur ne suit pas, le clip peut saccader. Choisis moins d’images par seconde.",
+  "nomic": "Enregistrement sans micro",
+  "nomic_info": "Le micro choisi n’est pas connecté. LastMinute n’en utilise pas un autre.",
+  "unplugged": "Non connecté",
+  "strict": "Supprimer les images cachées",
+  "strict_info": "Résolution d’origine : jusqu’à une seconde avant le clip reste cachée dans le fichier. Activé : elle est supprimée, l’enregistrement est plus long.",
+  "finishing": "Finalisation des clips …",
+  "finishing_info": "LastMinute se ferme dès qu’ils sont enregistrés."
 }

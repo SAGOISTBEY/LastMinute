@@ -180,20 +180,48 @@ class Track:
         self.bytes -= self.items.popleft()[2].get_size()
 
 
+class Moment:
+    """What was in the buffer when saving was asked for, plus the packets that
+    were still inside the encoders at that time."""
+
+    def __init__(self, seconds, end, tracks):
+        self.seconds, self.end = seconds, end
+        self.caps = [t.caps for t in tracks]
+        self.items = [[x for x in t.items if x[0] < end] for t in tracks]
+        self.open = {i for i, t in enumerate(tracks) if t.items and t.items[-1][0] < end}
+        self.ready = threading.Event()
+        self.fed_pts = None       # newest picture given to the encoder, if recording stopped
+
+    def add(self, i, track):
+        """A new packet has arrived in track number i."""
+        if i in self.open:
+            if track.caps is self.caps[i] and track.items and track.items[-1][0] < self.end:
+                self.items[i].append(track.items[-1])
+            else:
+                self.open.discard(i)
+
+
 class Recorder:
-    """on_error(text, is_sound) is called from a GStreamer thread."""
+    """on_error(text, source) is called from a GStreamer thread; source is SPEAKER,
+    MIC (the recording goes on without it) or None for the picture."""
 
     def __init__(self, seconds=60, on_error=None, max_bytes=None):
         self.seconds = seconds
-        self.on_error = on_error or (lambda text, is_sound: None)
+        self.on_error = on_error or (lambda text, source: None)
         self.max_bytes = max_bytes or memory_limit()
         self.has_sound = False
         self.lock = threading.Lock()
         self.video, self.audio = Track(), Track()
         self.pipeline = None
-        self.last_key_request = 0
+        self.moments = []                  # that still wait for packets
+        self._reset()
         self.links, self.probe = [], None
         self.volumes = [1.0, 1.0]
+
+    def _reset(self):
+        self.last_key_request = 0
+        self.fed = self.fed_pts = self.got = 0     # pictures into and out of the encoder
+        self.rates = deque(maxlen=6)               # (fed, got), once per second
 
     # ---------- recording ----------
     def start(self, source, fps=60, system_audio=True, microphone=False, encoder=None):
@@ -254,8 +282,7 @@ class Recorder:
         pipe.get_by_name("limit").get_static_pad("sink").add_probe(
             Gst.PadProbeType.EVENT_DOWNSTREAM, probe)
 
-    @staticmethod
-    def _limit_rate(pad, fps):
+    def _limit_rate(self, pad, fps):
         """Drops frames above fps. videorate's max-rate has no effect on screen
         streams, because their frame rate is variable."""
         period, due = SECOND // fps, 0
@@ -268,6 +295,7 @@ class Recorder:
             if pts + period // 10 < due:
                 return Gst.PadProbeReturn.DROP
             due = max(due + period, pts)      # keeps the average, forgets pauses
+            self.fed, self.fed_pts = self.fed + 1, pts
             return Gst.PadProbeReturn.OK
         return pad, pad.add_probe(Gst.PadProbeType.BUFFER, probe)
 
@@ -293,7 +321,10 @@ class Recorder:
             sources.append((SPEAKER, 'stream-properties="props,stream.capture.sink=(string)true"'
                             if _on_pipewire() else 'device="@DEFAULT_MONITOR@"'))
         if mic:
-            sources.append((MIC, f'device="{mic}"' if isinstance(mic, str) else ""))
+            # When a chosen microphone is unplugged, PipeWire would silently go on with
+            # another one. Nobody expects that, so this one must fail instead.
+            sources.append((MIC, f'device="{mic}" stream-properties="props,node.dont-reconnect=(string)true"'
+                            if isinstance(mic, str) else ""))
         for kind, src in sources:
             text += (f"pulsesrc name=snd{kind} {src} provide-clock=false client-name=LastMinute "
                      f"! queue ! audioconvert ! audioresample ! {pcm} "
@@ -302,15 +333,21 @@ class Recorder:
 
     def _watch(self, pipe):
         """Waits for errors. (A sync handler that returns DROP leaks every message.)"""
-        bus = pipe.get_bus()
+        bus, lost = pipe.get_bus(), False
         while pipe is self.pipeline:
             msg = bus.timed_pop_filtered(SECOND // 4, Gst.MessageType.ERROR | Gst.MessageType.EOS)
             if msg is None or pipe is not self.pipeline:
                 continue
             if msg.type == Gst.MessageType.ERROR:
-                self.on_error(msg.parse_error()[0].message, msg.src.get_name().startswith("snd"))
+                source = {"snd0": SPEAKER, "snd1": MIC}.get(msg.src.get_name())
+                if source == MIC and lost:
+                    continue              # it reports the same loss more than once
+                self.on_error(msg.parse_error()[0].message, source)
+                if source == MIC:
+                    lost = True
+                    continue              # the mixer goes on without it
             else:
-                self.on_error("The screen stream has ended", False)
+                self.on_error("The screen stream has ended", None)
             return
 
     def _on_sample(self, sink, track):
@@ -319,11 +356,18 @@ class Recorder:
             return Gst.FlowReturn.OK
         with self.lock:
             track.add(sample)
+            for m in self.moments[:]:
+                m.add(0 if track is self.video else 1, track)
+                if not m.open:
+                    self.moments.remove(m)
+                    m.ready.set()
             self._trim()
+            self.got += track is self.video
         pts = sample.get_buffer().pts
         if track is self.video and pts != Gst.CLOCK_TIME_NONE and pts - self.last_key_request >= SECOND:
             # One keyframe per second: clips can only start at a keyframe.
             self.last_key_request = pts
+            self.rates.append((self.fed, self.got))
             sink.get_static_pad("sink").push_event(
                 GstVideo.video_event_new_upstream_force_key_unit(Gst.CLOCK_TIME_NONE, True, 0))
         return Gst.FlowReturn.OK
@@ -357,7 +401,11 @@ class Recorder:
             self.probe = None
         with self.lock:
             self.video, self.audio = Track(), Track()
-            self.last_key_request = 0
+            for m in self.moments:             # nothing more will come
+                m.fed_pts = self.fed_pts
+                m.ready.set()
+            self.moments = []
+            self._reset()
 
     # ---------- state ----------
     @property
@@ -368,6 +416,19 @@ class Recorder:
         with self.lock:
             v = self.video.items
             return min(self.seconds, (v[-1][0] - v[0][0]) / SECOND) if v else 0.0
+
+    def slow(self):
+        """Does the encoder lose pictures because it cannot keep up?"""
+        with self.lock:
+            v = self.video.items
+            if not v:
+                return False
+            if self.fed_pts - v[-1][0] > SECOND:
+                return True
+            if len(self.rates) < self.rates.maxlen:
+                return False
+            fed, got = (b - a for a, b in zip(self.rates[0], self.rates[-1]))
+            return got < 0.8 * fed
 
     def memory(self):
         with self.lock:
@@ -385,26 +446,53 @@ class Recorder:
         return self.write(self.snapshot(seconds), path, height)
 
     def snapshot(self, seconds=None):
-        """The last seconds before this very moment. Recording goes on and the
-        buffer stays as it is, so the same moment can be saved again."""
-        seconds = seconds or self.seconds
+        return self.complete(self.freeze(seconds))
+
+    def freeze(self, seconds=None):
+        """Marks the last seconds before this very moment, without waiting. Recording
+        goes on and the buffer stays as it is, so the same moment can be saved again."""
         pipe = self.pipeline
         clock = pipe and pipe.get_clock()
-        if not clock or not self.video.items:
+        if not clock:
             raise EngineError("Nothing recorded yet")
-        end = clock.get_time() - pipe.get_base_time()
-        # the encoders are a few frames behind: wait for them, but not for long
-        for _ in range(25):
-            with self.lock:
-                if all(not t.items or t.items[-1][0] >= end for t in (self.video, self.audio)):
-                    break
-            time.sleep(0.01)
         with self.lock:
-            video = [x for x in self.video.items if x[0] < end]
-            audio = [x for x in self.audio.items if x[0] < end]
-            vcaps, acaps = self.video.caps, self.audio.caps
-        if not video:
-            raise EngineError("Nothing recorded yet")
+            moment = Moment(seconds or self.seconds, clock.get_time() - pipe.get_base_time(),
+                            (self.video, self.audio))
+            if not moment.items[0]:
+                raise EngineError("Nothing recorded yet")
+            if moment.open:
+                self.moments.append(moment)
+            else:
+                moment.ready.set()
+        return moment
+
+    def complete(self, moment, timeout=10):
+        """Waits until the encoders have delivered the end of the moment (blocking) and
+        returns what write() needs. The end is only cut off if it never arrives."""
+        seconds, end = moment.seconds, moment.end
+        limit = time.monotonic() + timeout
+        before, quiet, late = None, 0, False
+        while not moment.ready.wait(0.05):
+            with self.lock:
+                now = [len(x) for x in moment.items]
+                late = 0 in moment.open and self.fed_pts > moment.items[0][-1][0] + SECOND // 200
+            quiet = quiet + 1 if now == before else 0
+            before = now
+            if quiet >= 6 and not late:       # a still picture or a silent device
+                break
+            if time.monotonic() > limit:
+                late = 0 in moment.open
+                break
+        with self.lock:
+            if moment.fed_pts is not None:
+                late = moment.fed_pts > moment.items[0][-1][0] + SECOND // 200
+            if moment in self.moments:
+                self.moments.remove(moment)
+            video, audio = moment.items
+            vcaps, acaps = moment.caps
+            if late and 0 in moment.open:     # never promise pictures that are not there
+                end = min(end, video[-1][0] + SECOND // 60)
+                audio = [x for x in audio if x[0] < end]
         start = max(end - round(seconds * SECOND), video[0][0], audio[0][0] if audio else 0)
         # Pictures can only be decoded from a keyframe on, so the packets begin
         # a little earlier; write() hides everything before start.
@@ -412,16 +500,23 @@ class Recorder:
         audio = audio[max((i for i, x in enumerate(audio) if x[0] <= start), default=0):]
         return video, audio, vcaps, acaps, start, end
 
-    def write(self, snapshot, path, height=None, timeout=600):
+    def write(self, snapshot, path, height=None, strict=False, timeout=None):
         """Writes a snapshot to path (blocking). height=None or >= the original
-        height keeps the original picture."""
+        height keeps the original picture. strict: nothing from before the start stays
+        in the file, not even hidden; that needs encoding again."""
         video, audio, vcaps, acaps, start, end = snapshot
+        timeout = timeout or 600 + 10 * (end - start) // SECOND
         s = vcaps.get_structure(0)
         w, h = s.get_int("width")[1], s.get_int("height")[1]
         parse = "opusparse" if acaps and "opus" in acaps.get_structure(0).get_name() else "aacparse"
         scale = [""]
         if height and height < h:
             scale = self._scalers(round(w * height / h / 2) * 2, height)
+        elif strict:
+            scale = self._scalers(w, h)
+        if strict:
+            start = next((x[0] for x in video if x[0] >= start), start)
+            audio = [x for x in audio if x[0] >= start]
         for i, middle in enumerate(scale):
             text = (f"appsrc name=v format=time ! h264parse {middle} ! queue ! mux. "
                     "mp4mux name=mux faststart=true ! filesink name=out ")

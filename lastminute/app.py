@@ -1,6 +1,7 @@
 import argparse
 import faulthandler
 import glob
+import json
 import os
 import platform
 import queue
@@ -18,9 +19,9 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from . import APP_ID, APP_NAME, __version__
+from . import APP_ID, APP_NAME, __version__, cli
 from .config import Config
-from .engine import EngineError, Recorder, audio_devices, gst_version, has, pick_encoder
+from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder
 from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
 from .i18n import LANGUAGES, T, duration, load, locale
 from .pointer import Pointer
@@ -66,7 +67,7 @@ class Backend(QObject):
     languageChanged = Signal()
     notify = Signal(str, str)
     _saved = Signal(str, str)     # path, error (from the saving thread)
-    _failed = Signal(str, bool)   # from a GStreamer thread
+    _failed = Signal(str, object) # text, source (from a GStreamer thread)
 
     def __init__(self):
         super().__init__()
@@ -76,6 +77,7 @@ class Backend(QObject):
         self.keys, self.key_error = {BAR: "", SAVE: ""}, ""
         self.x11, self.sound = x11(), 0
         self.names, self.jobs = set(), queue.Queue()      # clips being written
+        self.stuttering = set()       # those saved while the encoder was too slow
         self.devices = [], []
         self.rec = Recorder(LENGTHS[-1], self._failed.emit)   # always the longest
         for kind, key in enumerate(self.VOLUME):
@@ -119,14 +121,19 @@ class Backend(QObject):
     heights = Property("QVariantList", lambda self: [{"value": v, "label": n} for v, n in HEIGHTS],
                        constant=True)
 
+    strict = Property(bool, _get("strict"), notify=changed)
+    slow = Property(bool, lambda self: self.rec.slow(), notify=tick)
     speakerVolume = Property(int, _get("speaker_volume"), notify=changed)
     micVolume = Property(int, _get("mic_volume"), notify=changed)
     SOUND = (("system_audio", "speaker"), ("microphone", "mic"))      # on/off, device
     VOLUME = ("speaker_volume", "mic_volume")
 
     def _choices(self, kind):
-        return [{"value": "off", "label": T["off"]}, {"value": "", "label": T["default"]}] + [
+        out = [{"value": "off", "label": T["off"]}, {"value": "", "label": T["default"]}] + [
             {"value": n, "label": d} for n, d in self.devices[kind]]
+        if self._chosen(kind) not in [x["value"] for x in out]:
+            out.append({"value": self._chosen(kind), "label": T["unplugged"]})
+        return out
 
     def _chosen(self, kind):
         on, device = (self.cfg[k] for k in self.SOUND[kind])
@@ -137,7 +144,8 @@ class Backend(QObject):
         """What a press on save would give right now"""
         if self.state != "recording":
             return T["idle"] if self.state == "stopped" else ""
-        return T["ready"].replace("%1", duration(min(self.rec.buffered() + 0.1, self.cfg["seconds"])))
+        text = T["ready"].replace("%1", duration(min(self.rec.buffered() + 0.1, self.cfg["seconds"])))
+        return text + (" · " + T["slow"] if self.rec.slow() else "")
 
     CONFIG = {BAR: "key_bar", SAVE: "key_save"}
 
@@ -217,10 +225,14 @@ class Backend(QObject):
     def _sound(self, kind):
         """What the engine should record: False, True (default) or a device name"""
         on, device = (self.cfg[k] for k in self.SOUND[kind])
+        there = device in [n for n, _ in self.devices[kind]]
+        if kind == MIC:
+            # never another microphone than the chosen one: it might hear something private
+            return on and (device if there else not device)
         if not on or self.sound == 2:
             return False
-        # unplugged devices are replaced by the default
-        return device if self.sound == 0 and device in [n for n, _ in self.devices[kind]] else True
+        # unplugged speakers are replaced by the default
+        return device if self.sound == 0 and there else True
 
     @Property("QVariantList", notify=clipsChanged)
     def clips(self):
@@ -265,7 +277,7 @@ class Backend(QObject):
 
     @Slot(str, "QVariant")
     def set(self, key, value):
-        if key not in ("seconds", "fps", "height"):
+        if key not in ("seconds", "fps", "height", "strict"):
             return
         value = type(self.cfg[key])(value)
         if value == self.cfg[key]:
@@ -274,7 +286,7 @@ class Backend(QObject):
         self.cfg.save()
         if key == "seconds":
             self.tick.emit()
-        elif key != "height" and self.state == "recording":
+        elif key == "fps" and self.state == "recording":
             self.start()
         self.changed.emit()
 
@@ -333,7 +345,7 @@ class Backend(QObject):
         self.tick.emit()
 
     def start(self, sound=0):
-        self.sound = sound            # 0 chosen devices, 1 default devices, 2 no sound
+        self.sound = sound            # 0 chosen speakers, 1 default speakers, 2 none
         self.rec.stop()
         self.cast.close()
         if self.x11:
@@ -366,7 +378,9 @@ class Backend(QObject):
             self._set_state("stopped")
             return self.notify.emit(T["error"], str(e))
         self._set_state("recording")
-        if (self.cfg["system_audio"] or self.cfg["microphone"]) and not self.rec.has_sound:
+        if self.cfg["microphone"] and not mic:
+            self.notify.emit(T["nomic"], T["nomic_info"])
+        if (system or mic) and not self.rec.has_sound:
             self.notify.emit(T["nosound"], "")
 
     def _denied(self, cancelled):
@@ -378,8 +392,12 @@ class Backend(QObject):
         self._set_state("stopped")
         self.notify.emit(T["stopped"], T["ended"])
 
-    def _on_failed(self, text, is_sound):
-        if is_sound and self.state == "recording":
+    def _on_failed(self, text, source):
+        if source == MIC:
+            if self.state == "recording":       # it goes on, the buffer stays
+                self.findDevices()
+                self.notify.emit(T["nomic"], T["nomic_info"])
+        elif source == SPEAKER and self.state == "recording":
             self.start(self.sound + 1)      # then the default device, then none
         elif self.state != "stopped":
             self.stop()
@@ -390,7 +408,7 @@ class Backend(QObject):
     def save(self):
         """Freezes the moment right away; the files are written one after the other."""
         try:
-            snapshot = self.rec.snapshot(self.cfg["seconds"])
+            moment = self.rec.freeze(self.cfg["seconds"])
         except EngineError:
             return
         folder = self.cfg["folder"]
@@ -401,31 +419,49 @@ class Backend(QObject):
             path = f"{base}_{n}"
         path += ".mp4"
         self.names.add(path)
-        self.jobs.put((snapshot, path, self.cfg["height"] or None))
+        if self.rec.slow():
+            self.stuttering.add(path)
+        self.jobs.put((moment, path, self.cfg["height"] or None, self.cfg["strict"]))
         self.changed.emit()
 
     def _writer(self):
         while job := self.jobs.get():
-            snapshot, path, height = job
+            moment, path, height, strict = job
             try:
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                self.rec.write(snapshot, path, height)
+                self.rec.write(self.rec.complete(moment), path, height, strict)
                 error = ""
             except Exception as e:      # shown to the user
                 error = str(e) or type(e).__name__
-            job = snapshot = None       # frees the memory
+            job = moment = None         # frees the memory
             self._saved.emit(path, error)
 
     def finish(self):
-        """Waits for clips that are still being written."""
+        """Stops recording and waits for clips that are still being written."""
+        if self.names:
+            self.notify.emit(T["finishing"], T["finishing_info"])
+        until = time.monotonic() + 3        # the last pictures may still be in the encoder
+        while self.rec.moments and time.monotonic() < until:
+            time.sleep(0.05)
+        self.rec.stop()
+        self.cast.close()
         self.jobs.put(None)
-        self.thread.join(120)
+        self.thread.join()                  # write() has its own time limit
 
     def _on_saved(self, path, error):
         self.names.discard(path)
         self.changed.emit()
         self.clipsChanged.emit()
-        self.notify.emit(T["failed"] if error else T["saved"], error or path)
+        slow = path in self.stuttering
+        self.stuttering.discard(path)
+        self.notify.emit(T["failed"] if error else T["saved"],
+                         error or path + ("\n" + T["slow_info"] if slow else ""))
+
+    def report(self):
+        """For lastminute --status"""
+        return json.dumps({"status": self.state, "buffered": round(self.buffered, 1),
+                           "length": self.cfg["seconds"], "slow": self.rec.slow(),
+                           "saving": len(self.names), "version": __version__})
 
 
 class App:
@@ -580,20 +616,42 @@ class App:
 
     def quit(self):
         """Cleans up, after the event loop has ended."""
-        self.b.finish()
         self.bar.setProperty("visible", False)
+        self.main.hide()
         self.hotkey.release()
         self.b.timer.stop()
-        self.b.rec.stop()
-        self.b.cast.close()
         self.tray.hide()
+        self.b.finish()
         self.main = self.bar = None
         self.engine.clearComponentCache()
         shiboken6.delete(self.engine)   # before the objects that the windows use
 
     def message(self, text):
+        """A command from another process; returns the answer, if there is one."""
+        if text == "status":
+            return self.b.report()
         {"toggle": self.toggle_bar, "save": self.b.save, "show": self.show_main,
          "quit": self.qapp.quit}.get(text, lambda: None)()
+
+
+def ask(word):
+    """Hands a command to the running app. None = it is not running."""
+    sock = QLocalSocket()
+    sock.connectToServer(SOCKET)
+    if not sock.waitForConnected(300):
+        return None
+    if not word:
+        return ""
+    sock.write(word.encode())
+    sock.waitForBytesWritten(1000)
+    if word == "quit":          # clips may still be written: wait for the end
+        sock.waitForDisconnected(1800 * 1000)
+    if word != "status":
+        return ""
+    answer = b""
+    while not answer.endswith(b"\n") and sock.waitForReadyRead(2000):
+        answer += bytes(sock.readAll())
+    return answer.decode(errors="replace")
 
 
 def main():
@@ -604,17 +662,24 @@ def main():
     g.add_argument("--save", action="store_true", help="save the buffer now")
     g.add_argument("--quit", action="store_true", help="quit the running app")
     g.add_argument("--hidden", action="store_true", help="start in the tray")
-    p.add_argument("--version", action="version", version=__version__)
+    g.add_argument("--status", action="store_true", help="tell what the running app does")
+    g.add_argument("--doctor", action="store_true", help="check this computer, for bug reports")
+    g.add_argument("--update", action="store_true", help="install the latest release from GitHub")
+    g.add_argument("--uninstall", action="store_true", help="remove the app, keep clips and settings")
+    p.add_argument("--json", action="store_true", help="with --status: machine-readable")
+    p.add_argument("-v", "--version", action="version", version=__version__)
     a = p.parse_args()
+    if a.json and not a.status:
+        p.error("--json only works with --status")
+    if a.status:
+        return cli.status(ask("status"), a.json)
+    for wanted, run in ((a.doctor, cli.doctor), (a.update, cli.update), (a.uninstall, cli.uninstall)):
+        if wanted:
+            return run()
     word = "toggle" if a.toggle else "save" if a.save else "quit" if a.quit else "show"
 
     # only one instance: hand the command to the running one
-    sock = QLocalSocket()
-    sock.connectToServer(SOCKET)
-    if sock.waitForConnected(300):
-        if not a.hidden:
-            sock.write(word.encode())
-            sock.waitForBytesWritten(1000)
+    if ask("" if a.hidden else word) is not None:
         return 0
     if a.save or a.quit:
         print("LastMinute is not running", file=sys.stderr)
@@ -639,7 +704,13 @@ def main():
 
     def incoming():
         c = server.nextPendingConnection()
-        c.readyRead.connect(lambda: app.message(bytes(c.readAll()).decode(errors="replace")))
+
+        def read():
+            answer = app.message(bytes(c.readAll()).decode(errors="replace"))
+            if answer:
+                c.write(answer.encode() + b"\n")
+                c.flush()
+        c.readyRead.connect(read)
         c.disconnected.connect(c.deleteLater)
     server.newConnection.connect(incoming)
     if a.toggle:

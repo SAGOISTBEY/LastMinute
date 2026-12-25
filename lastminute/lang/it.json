@@ -75,5 +75,14 @@
   "key_elsewhere": "Decide il desktop: cambia nelle sue impostazioni",
   "in_bar": "Con la barra aperta",
   "in_bar_info": "Il gioco resta a schermo intero",
-  "close": "Chiudi"
+  "close": "Chiudi",
+  "slow": "troppo lento",
+  "slow_info": "Il computer non riesce a stare al passo, la clip può andare a scatti. Scegli meno fotogrammi al secondo.",
+  "nomic": "Registrazione senza microfono",
+  "nomic_info": "Il microfono scelto non è collegato. LastMinute non passa a un altro.",
+  "unplugged": "Non collegato",
+  "strict": "Rimuovi immagini nascoste",
+  "strict_info": "Risoluzione originale: fino a un secondo prima della clip resta nascosto nel file. Attivo: viene rimosso, il salvataggio richiede più tempo.",
+  "finishing": "Completamento delle clip …",
+  "finishing_info": "LastMinute si chiude appena sono salvate."
 }

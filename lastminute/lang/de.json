@@ -75,5 +75,14 @@
   "key_elsewhere": "Dein Desktop entscheidet: in dessen Einstellungen ändern",
   "in_bar": "Solange die Leiste offen ist",
   "in_bar_info": "Das Spiel bleibt im Vollbild",
-  "close": "Schließen"
+  "close": "Schließen",
+  "slow": "zu langsam",
+  "slow_info": "Dein PC kommt nicht hinterher, der Clip kann ruckeln. Wähle weniger Bilder pro Sekunde.",
+  "nomic": "Aufnahme ohne Mikrofon",
+  "nomic_info": "Das gewählte Mikrofon ist nicht verbunden. LastMinute wechselt nicht auf ein anderes.",
+  "unplugged": "Nicht verbunden",
+  "strict": "Versteckte Bilder entfernen",
+  "strict_info": "Originalauflösung: Bis zu einer Sekunde vor dem Clip bleibt versteckt in der Datei. An: Sie wird entfernt, das Speichern dauert länger.",
+  "finishing": "Clips werden fertig gespeichert …",
+  "finishing_info": "LastMinute schließt sich, sobald sie gespeichert sind."
 }

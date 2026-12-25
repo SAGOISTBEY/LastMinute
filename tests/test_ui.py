@@ -112,6 +112,34 @@ def run(a, q):
     picture(a.main, "list")
     click(200, 268 + 21 + 6 + 17)
     assert a.b.speaker == "off", a.b.speaker
+    a.b.cfg.update(microphone=True, mic="gone")      # chosen, but not plugged in
+    assert a.b.microphone == "gone" and a.b.microphones[-1]["label"] == A.T["unplugged"]
+    assert a.b._sound(A.MIC) is False, "another microphone is used"
+    a.b.devices = [], [("gone", "back again")]
+    assert a.b._sound(A.MIC) == "gone" and len(a.b.microphones) == 3
+    a.b.cfg.update(mic="")
+    assert a.b._sound(A.MIC) is True
+    a.b._on_failed("", A.MIC)
+    assert a.b.state == "recording" and a.b.rec.running, "a lost microphone stops the recording"
+    a.b.cfg.update(microphone=False)
+    assert not a.b.strict
+    a.b.set("strict", True)
+    assert a.b.strict and a.b.state == "recording"
+    wait(1200)                            # another device has cleared the buffer
+    a.b.save()
+    for _ in range(100):
+        wait(100)
+        if not a.b.isSaving:
+            break
+    assert len(a.b.clips) == 3, a.b.clips
+    really, a.b.rec.slow = a.b.rec.slow, lambda: True
+    assert A.T["slow"] in a.b.ready
+    a.b.tick.emit()
+    a.toggle_bar()
+    wait(300)
+    picture(a.bar, "bar_slow")
+    a.toggle_bar()
+    a.b.rec.slow = really
     texts = {}
     for lang in A.LANGUAGES:              # every language, switched while running
         a.b.setLanguage(lang)

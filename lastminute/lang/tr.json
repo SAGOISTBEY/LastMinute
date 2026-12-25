@@ -75,5 +75,14 @@
   "key_elsewhere": "Masaüstün belirliyor: onun ayarlarından değiştir",
   "in_bar": "Çubuk açıkken",
   "in_bar_info": "Oyun tam ekranda kalır",
-  "close": "Kapat"
+  "close": "Kapat",
+  "slow": "çok yavaş",
+  "slow_info": "Bilgisayarın yetişemiyor, klip takılabilir. Saniyede daha az kare seç.",
+  "nomic": "Mikrofonsuz kaydediliyor",
+  "nomic_info": "Seçtiğin mikrofon bağlı değil. LastMinute başka bir mikrofona geçmez.",
+  "unplugged": "Bağlı değil",
+  "strict": "Gizli görüntüleri sil",
+  "strict_info": "Orijinal çözünürlük: klipten önceki en fazla bir saniye dosyada gizli kalır. Açık: silinir, kaydetmek daha uzun sürer.",
+  "finishing": "Kliplerin tamamlanıyor …",
+  "finishing_info": "Kaydedilince LastMinute kapanır."
 }

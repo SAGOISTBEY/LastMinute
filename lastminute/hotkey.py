@@ -253,7 +253,9 @@ class XKeyEvent(ctypes.Structure):
 
 class X11Keys:
     """XGrabKey on an own connection, read by a thread."""
-    LOCK, NUM, KEY_PRESS = 2, 16, 2
+    LOCK, NUM, KEY_PRESS, MAPPING_NOTIFY = 2, 16, 2, 34
+    # where these keys are on a US keyboard, for layouts without Latin letters
+    ROWS = ((10, "1234567890"), (24, "qwertyuiop"), (38, "asdfghjkl"), (52, "zxcvbnm"))
     MODS = {SHIFT: 1, CTRL: 4, ALT: 8, META: 64}
     SYMS = {Qt.Key_Escape: 0xFF1B, Qt.Key_Tab: 0xFF09, Qt.Key_Backspace: 0xFF08, Qt.Key_Return: 0xFF0D,
             Qt.Key_Enter: 0xFF8D, Qt.Key_Insert: 0xFF63, Qt.Key_Delete: 0xFFFF, Qt.Key_Pause: 0xFF13,
@@ -275,7 +277,9 @@ class X11Keys:
         x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         x.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
         x.XKeysymToKeycode.restype = ctypes.c_ubyte
-        x.XLookupKeysym.argtypes, x.XLookupKeysym.restype = [ctypes.c_void_p, ctypes.c_int], ctypes.c_ulong
+        x.XkbKeycodeToKeysym.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_int, ctypes.c_int]
+        x.XkbKeycodeToKeysym.restype = ctypes.c_ulong
+        x.XRefreshKeyboardMapping.argtypes = [ctypes.c_void_p]
         x.XGrabKey.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint, ctypes.c_ulong,
                                ctypes.c_int, ctypes.c_int, ctypes.c_int]
         x.XUngrabKey.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint, ctypes.c_ulong]
@@ -284,7 +288,7 @@ class X11Keys:
         if not self.display:
             return
         self.root = x.XDefaultRootWindow(self.display)
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.ok, self.pressed, self.stop = True, pressed, threading.Event()
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -303,9 +307,10 @@ class X11Keys:
             sym = {int(k): v for k, v in self.SYMS.items()}.get(key, 0)
         code = sym and self.x.XKeysymToKeycode(self.display, sym)
         if not code:
-            return None
-        event = XKeyEvent(type=self.KEY_PRESS, display=self.display, keycode=code)
-        if self.x.XLookupKeysym(ctypes.byref(event), 0) != sym:
+            places = {ord(c): first + i for first, row in self.ROWS for i, c in enumerate(row)}
+            return (places[sym], mods) if sym in places else None
+        # the layout with this character need not be the first or the active one
+        if sym not in [self.x.XkbKeycodeToKeysym(self.display, code, group, 0) for group in range(4)]:
             mods |= 1                              # this character needs Shift
         return code, mods
 
@@ -337,6 +342,16 @@ class X11Keys:
                 del self.grabs[code, mods]
             self.x.XSync(self.display, 0)
 
+    def _new_layout(self):
+        """The characters have moved to other keys."""
+        with self.lock:
+            taken = {a: self.key(a) or int(NAV.get(a, 0)) for a in self.grabs.values()}
+            for a in taken:
+                self._ungrab(a)
+            for a, key in taken.items():
+                if not self._grab(a, key):
+                    print(f"hotkey: {name(key)} does not work with this keyboard layout", file=sys.stderr)
+
     def first(self, action, key):
         if not self.set(action, key):
             print(f"hotkey: {name(key)} is used by another program", file=sys.stderr)
@@ -367,12 +382,17 @@ class X11Keys:
     def _loop(self):
         event = XKeyEvent()
         while not self.stop.wait(0.03):
-            actions = []
+            actions, moved = [], False
             with self.lock:
                 while self.x.XPending(self.display):
                     self.x.XNextEvent(self.display, ctypes.byref(event))
                     if event.type == self.KEY_PRESS:
                         actions.append(self.grabs.get((event.keycode, event.state & (1 | 4 | 8 | 64))))
+                    elif event.type == self.MAPPING_NOTIFY:
+                        self.x.XRefreshKeyboardMapping(ctypes.byref(event))
+                        moved = True
+                if moved:
+                    self._new_layout()
             for a in filter(None, actions):
                 self.pressed(a)
         self.x.XCloseDisplay(self.display)

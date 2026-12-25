@@ -62,6 +62,20 @@ xdotool key Escape; sleep 1
 [ "$(visible)" = 0 ] || fail "Escape did not close the bar"
 xdotool key F9; sleep 4
 [ "$(find ~ -name 'LastMinute_*.mp4' | wc -l)" = 2 ] || fail "the save key did not save"
+# other keyboard layouts, chosen while the app runs; keycode 27 is R on a US keyboard
+layout() {
+    setxkbmap "$1"; sleep 0.5
+    python3 -c 'import ctypes, sys
+x = ctypes.CDLL("libX11.so.6"); x.XOpenDisplay.restype = ctypes.c_void_p; d = ctypes.c_void_p(x.XOpenDisplay(None))
+assert x.XkbLockGroup(d, 0x100, int(sys.argv[1])); x.XSync(d, 0)' "$2"
+    sleep 0.5
+    for want in 1 0; do
+        xdotool keydown 37 keydown 50 key 27 keyup 50 keyup 37; sleep 1.5
+        [ "$(visible)" -ge 1 ] && now=1 || now=0
+        [ "$now" = $want ] || fail "the hotkey does not work with the layout $1, group $2"
+    done
+}
+layout ru 0; layout us,ru 1; layout ru,us 0; layout ru,us 1; layout us 0
 "$app" --quit; sleep 2
 grep -E 'Error|error|Traceback|Fatal' /tmp/app.log && fail "errors in the log"
 pgrep -f 'lastminute-app/run.py' >/dev/null && fail "did not quit"

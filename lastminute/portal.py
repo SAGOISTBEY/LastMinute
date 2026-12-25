@@ -19,7 +19,7 @@ _MODS = {
     "meta": "LOGO", "super": "LOGO", "logo": "LOGO",
 }
 _KEYSYMS = {
-    "return": "Return", "enter": "Return",
+    "return": "Return", "enter": "KP_Enter",      # Qt calls the one of the keypad Enter
     "esc": "Escape", "escape": "Escape",
     "tab": "Tab",
     "backspace": "BackSpace",
@@ -30,11 +30,18 @@ _KEYSYMS = {
     "pgdown": "Page_Down", "pagedown": "Page_Down", "page_down": "Page_Down",
     "left": "Left", "right": "Right", "up": "Up", "down": "Down",
     "print": "Print", "pause": "Pause", "scrolllock": "Scroll_Lock",
-    "space": "space", "+": "plus", "plus": "plus", "-": "minus", "minus": "minus",
+    "menu": "Menu", "space": "space", "plus": "plus", "minus": "minus",
+    "+": "plus", "-": "minus", ",": "comma", ".": "period", ";": "semicolon", ":": "colon",
+    "/": "slash", "\\": "backslash", "'": "apostrophe", '"': "quotedbl", "`": "grave", "^": "asciicircum",
+    "~": "asciitilde", "#": "numbersign", "*": "asterisk", "=": "equal", "<": "less", ">": "greater",
+    "(": "parenleft", ")": "parenright", "[": "bracketleft", "]": "bracketright", "{": "braceleft",
+    "}": "braceright", "!": "exclam", "?": "question", "@": "at", "$": "dollar", "%": "percent",
+    "&": "ampersand", "|": "bar", "_": "underscore",
 }
 
 
 def _trigger(key):
+    """"Meta+PgUp" -> "LOGO+Page_Up": modifiers and key names of the shortcuts specification"""
     if key == "+":
         mods, last = [], "+"
     elif key.endswith("++"):
@@ -47,7 +54,9 @@ def _trigger(key):
         sym = _KEYSYMS[low]
     elif re.fullmatch(r"f([1-9]|[12][0-9]|3[0-5])", low):
         sym = low.upper()
-    elif len(last) == 1 and last.isalpha():
+    elif len(last) == 1 and not last.isascii():
+        sym = f"U{ord(low):04X}"           # e.g. ü; xkb has no key with that name
+    elif len(last) == 1:
         sym = low
     else:
         sym = last
@@ -88,9 +97,9 @@ class Portal:
         sub = 0
 
         def drop_sub():
-            if sub in self.subs:
+            if sub in self.subs:           # otherwise close() has done it
                 self.subs.remove(sub)
-            bus.signal_unsubscribe(sub)
+                bus.signal_unsubscribe(sub)
 
         def response(_c, _s, _p, _i, _n, params):
             drop_sub()

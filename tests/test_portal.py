@@ -134,6 +134,10 @@ for raw, want in (
     ("Ctrl+Return", "CTRL+Return"),
     ("Ctrl+PageUp", "CTRL+Page_Up"),
     ("Ctrl++", "CTRL+plus"),
+    ("Ctrl+Enter", "CTRL+KP_Enter"),
+    ("Ctrl+,", "CTRL+comma"),
+    ("Ctrl+Ü", "CTRL+U00FC"),
+    ("Alt+1", "ALT+1"),
 ):
     got = portal._trigger(raw)
     assert got == want, f"{raw} -> {got!r}, expected {want!r}"

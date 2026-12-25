@@ -31,11 +31,12 @@ class ConfigBugTests(unittest.TestCase):
             self.assertEqual(cfg["mic_volume"], 0)
 
             with open(cfg_file, "w") as f:
-                f.write('{"fps": -5, "seconds": 0}')
+                f.write('{"fps": -5, "seconds": 0, "folder": "   "}')
             with mock.patch.object(C, "DIR", d), mock.patch.object(C, "FILE", cfg_file):
                 cfg2 = C.Config()
             self.assertEqual(cfg2["fps"], 60)
             self.assertEqual(cfg2["seconds"], 60)
+            self.assertTrue(cfg2["folder"].strip())
 
     def test_save_creates_temp_file_with_0600_under_umask_022(self):
         old_umask = os.umask(0o022)
@@ -200,6 +201,26 @@ class AppAndHotkeyBugTests(unittest.TestCase):
             self.assertEqual(len(lines), len(NAV))
             for action in NAV:
                 self.assertTrue(any(action in ln for ln in lines), f"missing unregister for {action}")
+
+    def test_backend_set_rejects_invalid_numbers(self):
+        from lastminute import app as A
+
+        class FakeCfg(dict):
+            def __init__(self):
+                super().__init__(seconds=60, fps=60, height=0, strict=False)
+                self.saves = 0
+
+            def save(self):
+                self.saves += 1
+
+        b = mock.Mock()
+        b.cfg = FakeCfg()
+        b.state = "stopped"
+        for key, bad in (("fps", 0), ("fps", -30), ("fps", True), ("fps", "abc"),
+                         ("seconds", 0), ("seconds", -10), ("height", -1)):
+            A.Backend.set(b, key, bad)
+        self.assertEqual(b.cfg.saves, 0)
+        self.assertEqual((b.cfg["fps"], b.cfg["seconds"], b.cfg["height"]), (60, 60, 0))
 
 
 if __name__ == "__main__":

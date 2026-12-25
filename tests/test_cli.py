@@ -65,12 +65,33 @@ def release(folder, version):
 
 try:
     assert cli.number("v0.10.0") > cli.number("0.9.1") and cli.number("1.0") > cli.number("0.9.9")
+    assert cli.number("v0.3.0") == cli.number("0.3")
     for wrong in ("v1/../../x", "latest", ""):
         try:
             cli.number(wrong)
             raise SystemExit(f"accepted {wrong!r}")
         except ValueError:
             pass
+    # status() must tolerate non-dict or incomplete JSON answers
+    import io, contextlib
+    for payload in ("null", "{}", '{"status":"recording"}'):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            assert cli.status(payload, False) == 0
+        assert buf.getvalue().strip(), payload
+    # doctor() must fail when mp4mux is missing and skip Wayland portal check when session == "none"
+    from unittest import mock
+    from lastminute import engine as _eng, portal as _por
+    buf = io.StringIO()
+    with mock.patch.object(_eng, "has", side_effect=lambda e: e != "mp4mux"), \
+            mock.patch.object(_eng, "pick_encoder", return_value=("x264enc", "", "", "")), \
+            mock.patch.object(_eng, "pick_audio", return_value=None), \
+            mock.patch.object(cli, "desktop_info", return_value=("unknown", "none", "not tested", None)), \
+            mock.patch.object(_por, "available", side_effect=AssertionError("should not probe portal when session is none")), \
+            contextlib.redirect_stdout(buf):
+        assert cli.doctor() == 1
+    assert "mp4mux" in buf.getvalue(), buf.getvalue()
+    assert "Screen portal" not in buf.getvalue(), buf.getvalue()
     bad = H + "/bad.tar.gz"
     with tarfile.open(bad, "w:gz") as tar:
         tar.add(__file__, "../evil.py")

@@ -32,6 +32,8 @@ class Config(dict):
             self["seconds"] = 60
         if self["height"] < 0:
             self["height"] = 0
+        if not self["folder"].strip():
+            self["folder"] = _videos()
         self["speaker_volume"] = max(0, min(200, self["speaker_volume"]))
         self["mic_volume"] = max(0, min(200, self["mic_volume"]))
 

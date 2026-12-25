@@ -1,5 +1,7 @@
 # LastMinute
 
+🇬🇧 English · [🇹🇷 Türkçe](README.tr.md)
+
 **Something great just happened on your screen? Press Alt+Z and save the last minute.**
 
 LastMinute is an instant-replay recorder for Linux, on Wayland and X11. It keeps the

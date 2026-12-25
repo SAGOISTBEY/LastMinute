@@ -1,0 +1,127 @@
+# LastMinute
+
+[🇬🇧 English](README.md) · 🇹🇷 Türkçe
+
+**Ekranında az önce harika bir şey mi oldu? Alt+Z'ye bas ve son dakikayı kaydet.**
+
+LastMinute, Linux için bir anında tekrar (instant replay) kaydedicisidir; Wayland ve X11'de
+çalışır. Ekranının son beş dakikasını bellekte tutar ve yalnızca sen istediğinde dosyaya yazar.
+
+![Kayıt çubuğu](docs/bar.tr.png)
+
+![Uygulama](docs/main.tr.png)
+
+## Özellikler
+
+- **Alt+Z** oyunun üstünde bir çubuk açar: 720p, 1080p, 2K veya 4K'yı ve klasörü seç, kaydet
+- Oyun tam ekranda kalır ve klavyeyi kaybetmez; çubuk ok tuşları, Enter ve Esc ile
+  kullanılır (KDE Plasma ve X11)
+- Kendi kısayol tuşlarını seç; çubuğu açmadan hemen kaydeden bir tuş da ekleyebilirsin
+- Çubuk, farenin bulunduğu ekranda açılır
+- Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve İtalyanca; yeni bir dil,
+  `lastminute/lang` içinde tek bir dosyadır
+- Çözünürlük **kaydederken** seçilir, bellekte her zaman tam görüntü durur
+- 30 saniye, 1, 2 veya 5 dakika; bu da kaydederken seçilir
+- Kayıt hiç durmaz: kaydetmek onu kesmez ve belleği silmez
+- 30 / 60 / 120 fps
+- Bilgisayar sesi ve mikrofon; cihaz seçimi ve her biri için ayrı ses ayarı
+- Kodlamayı ekran kartı yapar; bellek RAM'de durur, SSD'ni yıpratmaz
+
+## Gerekenler
+
+Python 3.9+, PyGObject, H.264 kodlayıcılı GStreamer ve PySide6 (dağıtımında yoksa kurulum
+betiği PySide6'yı kendisi indirir).
+
+**Fedora** ([RPM Fusion](https://rpmfusion.org) ile)
+```sh
+sudo dnf install python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt \
+  gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-bad-freeworld \
+  gstreamer1-plugins-ugly gstreamer1-plugin-libav
+```
+**Ubuntu 24.04, Mint 22, Pop!_OS**
+```sh
+sudo apt install python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 \
+  gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly \
+  gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0
+```
+**Debian 13**: aynısı, ayrıca
+```sh
+sudo apt install python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork \
+  qml6-module-qtquick-window qml6-module-qtquick-layouts
+```
+**Arch, Manjaro, EndeavourOS**
+```sh
+sudo pacman -S --needed pyside6 python-gobject gst-plugins-good gst-plugins-bad \
+  gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt
+```
+**openSUSE Tumbleweed**
+```sh
+sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstreamer-plugins-bad \
+  gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire \
+  typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0
+```
+
+## Kurulum
+
+```sh
+git clone https://github.com/SAGOISTBEY/LastMinute.git
+cd LastMinute
+./install.sh              # yalnızca senin kullanıcın için, root gerekmez
+./install.sh --uninstall  # klipler ve ayarlar kalır
+```
+
+Wayland'da masaüstün, hangi ekranın kaydedilebileceğini bir kez sorar.
+
+| Komut | |
+|---|---|
+| `lastminute` | uygulamayı açar |
+| `lastminute --toggle` | çubuğu açar veya kapatır |
+| `lastminute --save` | hemen kaydeder |
+| `lastminute --quit` | uygulamadan çıkar |
+
+## Nerede ne çalışır
+
+| | Kısayol tuşu | Çubuk |
+|---|---|---|
+| KDE Plasma | Alt+Z, uygulamada değiştirilir | her şeyin üstünde |
+| GNOME 48+ | masaüstün bir kez sorar | üstte duran normal pencere |
+| GNOME 48 öncesi, Wayland | `lastminute --toggle` komutuna bir tuş ata | üstte duran normal pencere |
+| Hyprland | Hyprland ayarlarında ata | her şeyin üstünde |
+| Wayland'da Sway ve diğerleri | `lastminute --toggle` komutuna bir tuş ata | her şeyin üstünde |
+| X11'de bütün masaüstleri | Alt+Z, uygulamada değiştirilir | her şeyin üstünde |
+
+Şimdiye kadar test edilenler:
+
+- Fedora 44, KDE Plasma 6.8, Wayland, AMD RX 7900 XTX: elle
+- Ubuntu 24.04, Debian 13, Arch, openSUSE Tumbleweed: konteynerlerde otomatik
+  (`tests/distros.sh`), X11'de ve yazılımsal kodlamayla
+- Gerçek sistemlerde test edilmeyenler: GNOME, Hyprland, Sway, NVIDIA ve Intel ekran
+  kartları. Geri bildirimlerini bekliyoruz.
+
+## Bilmende fayda var
+
+- Aynı anda tek ekran kaydedilir. 4096 pikselden geniş ekranlar küçültülür.
+- Bellek, RAM'inin en fazla sekizde birini kullanır; dolarsa uzun klipler kısalır.
+- Klipler, Kaydet'e bastığın anda biter ve tam seçtiğin uzunluktadır. Orijinal çözünürlükte
+  bunun için bir MP4 düzenleme listesi (edit list) kullanılır; bunu dikkate almayan
+  oynatıcılar başta en fazla bir saniye kadar fazlasını gösterir.
+- Desteklenen bir ekran kartı yoksa kodlamayı işlemci yapar, bu daha fazla güç harcar.
+- Her şey bilgisayarında kalır. Uygulama interneti kullanmaz.
+
+## Nasıl çalışır
+
+`portal.py` masaüstünden ekranı ister, `engine.py` görüntüyü GStreamer ile kodlayıp bellekte
+döndürür ve MP4 dosyalarını yazar, `hotkey.py` kısayol tuşlarını kaydeder, `app.py` ve `ui/`
+arayüzdür. `./run.py` uygulamayı kurmadan başlatır.
+
+```sh
+python3 tests/test_ui.py                          # bütün sekmeleri Türkçe açar (i ve İ özeldir)
+python3 tests/test_engine.py                      # kayıt ve kaydetme (ffmpeg gerekir)
+dbus-run-session python3 tests/test_portal.py     # ekran izni ve kısayol
+python3 tests/kwin_test.py                        # tam ekran oyun odağı kaybetmez (KDE, görünmez)
+tests/distros.sh                                  # dört dağıtımda hepsi (podman)
+```
+
+## Lisans
+
+[MIT](LICENSE) © 2026 SAGOIST

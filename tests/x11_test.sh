@@ -26,7 +26,7 @@ python3 tests/test_saving.py 2>&1 | tail -6 | cut -c1-150
 saving=${PIPESTATUS[0]}; exec 9>&-
 [ "$saving" = 0 ] || fail saving
 [ "$engine" = 0 ] || fail engine
-Xvfb :77 -screen 0 1920x1080x24 >/dev/null 2>&1 & xvfb=$!
+Xvfb :77 -noreset -screen 0 1920x1080x24 >/dev/null 2>&1 & xvfb=$!
 export DISPLAY=:77; sleep 2
 app=~/.local/bin/lastminute
 dbus-run-session "$app" --hidden >/tmp/app.log 2>&1 & 
@@ -52,17 +52,7 @@ ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0
 "$app" --quit; sleep 2
 mkdir -p ~/.config/lastminute
 echo '{"key_bar": "Ctrl+Shift+R", "key_save": "F9"}' > ~/.config/lastminute/config.json
-dbus-run-session "$app" --hidden >>/tmp/app.log 2>&1 &
-sleep 6
-xdotool key alt+z; sleep 1.5
-[ "$(visible)" = 0 ] || fail "the old hotkey still works"
-xdotool key ctrl+shift+r; sleep 1.5
-[ "$(visible)" -ge 1 ] || fail "the own hotkey did not open the bar"
-xdotool key Escape; sleep 1
-[ "$(visible)" = 0 ] || fail "Escape did not close the bar"
-xdotool key F9; sleep 4
-[ "$(find ~ -name 'LastMinute_*.mp4' | wc -l)" = 2 ] || fail "the save key did not save"
-# other keyboard layouts, chosen while the app runs; keycode 27 is R on a US keyboard
+# Works with other keyboard layouts? Keycode 27 is R on a US keyboard
 layout() {
     setxkbmap "$1"; sleep 0.5
     python3 -c 'import ctypes, sys
@@ -75,7 +65,26 @@ assert x.XkbLockGroup(d, 0x100, int(sys.argv[1])); x.XSync(d, 0)' "$2"
         [ "$now" = $want ] || fail "the hotkey does not work with the layout $1, group $2"
     done
 }
-layout ru 0; layout us,ru 1; layout ru,us 0; layout ru,us 1; layout us 0
+for start in ru ru,us; do             # the app starts with a layout without Latin letters
+    setxkbmap $start; [ "$(setxkbmap -query | sed -n "s/^layout: *//p")" = $start ] || fail "layout $start"
+    dbus-run-session "$app" --hidden >>/tmp/app.log 2>&1 &
+    sleep 6
+    layout $start 0
+    [ $start = ru ] || layout ru,us 1
+    "$app" --quit; sleep 2
+done
+setxkbmap us
+dbus-run-session "$app" --hidden >>/tmp/app.log 2>&1 &
+sleep 6
+layout ru 0; layout us,ru 1; layout us 0       # switched while it runs
+xdotool key alt+z; sleep 1.5
+[ "$(visible)" = 0 ] || fail "the old hotkey still works"
+xdotool key ctrl+shift+r; sleep 1.5
+[ "$(visible)" -ge 1 ] || fail "the own hotkey did not open the bar"
+xdotool key Escape; sleep 1
+[ "$(visible)" = 0 ] || fail "Escape did not close the bar"
+xdotool key F9; sleep 4
+[ "$(find ~ -name 'LastMinute_*.mp4' | wc -l)" = 2 ] || fail "the save key did not save"
 "$app" --quit; sleep 2
 grep -E 'Error|error|Traceback|Fatal' /tmp/app.log && fail "errors in the log"
 pgrep -f 'lastminute-app/run.py' >/dev/null && fail "did not quit"

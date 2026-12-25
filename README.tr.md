@@ -131,6 +131,7 @@ python3 tests/test_ui.py                          # bütün sekmeleri Türkçe a
 python3 tests/test_engine.py                      # kayıt ve kaydetme (ffmpeg gerekir)
 python3 tests/test_saving.py                      # yavaş kodlayıcı, temiz kesim, çıkarılan mikrofon
 dbus-run-session python3 tests/test_cli.py        # kurulum, güncelleme, komutlar, kaldırma
+for t in bugs mp4 engine_advanced pointer; do python3 tests/test_$t.py; done   # küçük, hızlı testler
 dbus-run-session python3 tests/test_portal.py     # ekran izni ve kısayol
 python3 tests/kwin_test.py                        # tam ekran oyun odağı kaybetmez (KDE, görünmez)
 tests/distros.sh                                  # dört dağıtımda hepsi (podman)

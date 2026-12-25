@@ -131,6 +131,7 @@ python3 tests/test_ui.py                          # opens every tab, in Turkish 
 python3 tests/test_engine.py                      # recording and saving (needs ffmpeg)
 python3 tests/test_saving.py                      # slow encoders, clean cuts, lost microphones
 dbus-run-session python3 tests/test_cli.py        # install, update, commands, uninstall
+for t in bugs mp4 engine_advanced pointer; do python3 tests/test_$t.py; done   # small, fast checks
 dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey
 python3 tests/kwin_test.py                        # a fullscreen game keeps the focus (KDE, invisible)
 tests/distros.sh                                  # everything on four distributions (podman)

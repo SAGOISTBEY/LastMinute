@@ -47,6 +47,16 @@ class Mp4ParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "damaged MP4 file"):
             list(mp4._boxes(bad, 0, len(bad)))
 
+        # Extended 64-bit box header truncated before 16 bytes
+        trunc_ext = struct.pack(">I4s", 1, b"uuid") + b"\x00\x00"
+        with self.assertRaisesRegex(ValueError, "damaged MP4 file"):
+            list(mp4._boxes(trunc_ext, 0, len(trunc_ext)))
+
+        # Box size overflowing buffer end
+        overflow = struct.pack(">I4s", 64, b"free") + b"\x00" * 8
+        with self.assertRaisesRegex(ValueError, "damaged MP4 file"):
+            list(mp4._boxes(overflow, 0, len(overflow)))
+
     def test_find_nested_box(self):
         moov = _make_moov_with_elst(elst_entries=1)
         top = next(mp4._boxes(moov, 0, len(moov)))
@@ -142,6 +152,60 @@ class Mp4TrimTests(unittest.TestCase):
             for s in probe:
                 self.assertAlmostEqual(float(s["duration"]), 1.5, delta=0.05)
             subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", out, "-f", "null", "-"], check=True)
+
+    def test_trim_preserves_late_audio_empty_edit(self):
+        if not shutil.which("ffprobe"):
+            self.skipTest("ffprobe not installed")
+        try:
+            import gi
+            gi.require_version("Gst", "1.0")
+            from gi.repository import Gst
+            Gst.init(None)
+        except Exception:
+            self.skipTest("PyGObject/GStreamer not available")
+        from lastminute.engine import pick_audio, pick_encoder
+        try:
+            _, enc, raw, conv = pick_encoder()
+        except Exception:
+            self.skipTest("no working H.264 encoder")
+        audio = pick_audio()
+        if not audio:
+            self.skipTest("no audio encoder")
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "late_audio.mp4")
+            pipe_text = (
+                "videotestsrc num-buffers=90 ! video/x-raw,format=NV12,width=320,height=240,framerate=30/1 "
+                f"! {conv} ! {raw} ! {enc} ! h264parse ! queue ! mux. "
+                "audiotestsrc num-buffers=100 ! audioconvert ! audio/x-raw,rate=48000,channels=2 "
+                f"! {audio[0]} ! {audio[1]} ! identity name=delay ! queue ! mux. "
+                f"mp4mux name=mux faststart=true ! filesink location=\"{out}\""
+            )
+            pipe = Gst.parse_launch(pipe_text)
+            delay_el = pipe.get_by_name("delay")
+            offset = 500_000_000
+
+            def shift(_pad, info):
+                buf = info.get_buffer()
+                if buf.pts != Gst.CLOCK_TIME_NONE:
+                    buf.pts += offset
+                return Gst.PadProbeReturn.OK
+
+            delay_el.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, shift)
+            try:
+                pipe.set_state(Gst.State.PLAYING)
+                msg = pipe.get_bus().timed_pop_filtered(15 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR)
+                self.assertIsNotNone(msg)
+                self.assertEqual(msg.type, Gst.MessageType.EOS)
+            finally:
+                pipe.set_state(Gst.State.NULL)
+            mp4.trim(out, {b"vide": 0.0, b"soun": -0.5}, 2.0)
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time,duration", "-of", "json", out],
+                capture_output=True, text=True, check=True).stdout)["streams"]
+            audio_stream = next(s for s in probe if s["codec_type"] == "audio")
+            start = float(audio_stream["start_time"])
+            self.assertGreaterEqual(start, 0.45)
+            self.assertLessEqual(start, 0.55)
 
 
 if __name__ == "__main__":

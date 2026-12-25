@@ -272,7 +272,7 @@ class Recorder:
 
     @staticmethod
     def _limit_size(pipe, most=4096):
-        """H.264 hardware ends at 4096 pixels: scale wider screens down."""
+        """H.264 hardware ends at 4096 pixels; H.264 4:2:0 also needs even dimensions."""
         size = pipe.get_by_name("size")
         plain = size.get_property("caps").to_string()
 
@@ -280,11 +280,19 @@ class Recorder:
             event = info.get_event()
             if event.type == Gst.EventType.CAPS:
                 s = event.parse_caps().get_structure(0)
-                w, h = s.get_int("width")[1], s.get_int("height")[1]
+                ok_w, w = s.get_int("width")
+                ok_h, h = s.get_int("height")
                 text = plain
-                if max(w, h) > most:
-                    f = most / max(w, h)
-                    text += f",width={round(w * f / 2) * 2},height={round(h * f / 2) * 2}"
+                if ok_w and ok_h and w > 0 and h > 0:
+                    if max(w, h) > most:
+                        f = most / max(w, h)
+                        tw = max(2, round(w * f / 2) * 2)
+                        th = max(2, round(h * f / 2) * 2)
+                    else:
+                        tw = max(2, w // 2 * 2)
+                        th = max(2, h // 2 * 2)
+                    if (tw, th) != (w, h):
+                        text += f",width={tw},height={th}"
                 size.set_property("caps", Gst.Caps.from_string(text))
             return Gst.PadProbeReturn.OK
         pipe.get_by_name("limit").get_static_pad("sink").add_probe(
@@ -295,19 +303,29 @@ class Recorder:
         streams, because their frame rate is variable."""
         if fps <= 0:
             raise EngineError("Invalid frame rate")
-        period, due = SECOND // fps, 0
+        period, due, seg = SECOND // fps, 0, None
 
         def probe(_pad, info):
-            nonlocal due
+            nonlocal due, seg
+            kind = info.type
+            if kind & Gst.PadProbeType.EVENT_DOWNSTREAM:
+                event = info.get_event()
+                if event.type == Gst.EventType.SEGMENT:
+                    seg = event.parse_segment()
+                return Gst.PadProbeReturn.OK
             pts = info.get_buffer().pts
             if pts == Gst.CLOCK_TIME_NONE:
                 return Gst.PadProbeReturn.OK
             if pts + period // 10 < due:
                 return Gst.PadProbeReturn.DROP
             due = max(due + period, pts)      # keeps the average, forgets pauses
-            self.fed, self.fed_pts = self.fed + 1, pts
+            rpts = seg.to_running_time(Gst.Format.TIME, pts) if seg is not None else pts
+            if rpts == Gst.CLOCK_TIME_NONE:
+                rpts = pts
+            with self.lock:
+                self.fed, self.fed_pts = self.fed + 1, rpts
             return Gst.PadProbeReturn.OK
-        return pad, pad.add_probe(Gst.PadProbeType.BUFFER, probe)
+        return pad, pad.add_probe(Gst.PadProbeType.BUFFER | Gst.PadProbeType.EVENT_DOWNSTREAM, probe)
 
     def set_volume(self, kind, volume):
         """kind: SPEAKER or MIC, volume: 0 to 2 (1 = unchanged). Works while recording."""
@@ -378,12 +396,16 @@ class Recorder:
             self._trim()
             self.got += track is self.video
         pts = sample.get_buffer().pts
-        if track is self.video and pts != Gst.CLOCK_TIME_NONE and pts - self.last_key_request >= SECOND:
-            # One keyframe per second: clips can only start at a keyframe.
-            self.last_key_request = pts
-            self.rates.append((self.fed, self.got))
-            sink.get_static_pad("sink").push_event(
-                GstVideo.video_event_new_upstream_force_key_unit(Gst.CLOCK_TIME_NONE, True, 0))
+        if track is self.video and pts != Gst.CLOCK_TIME_NONE:
+            if pts < self.last_key_request:
+                self.last_key_request = 0
+            if pts - self.last_key_request >= SECOND:
+                # One keyframe per second: clips can only start at a keyframe.
+                with self.lock:
+                    self.last_key_request = pts
+                    self.rates.append((self.fed, self.got))
+                sink.get_static_pad("sink").push_event(
+                    GstVideo.video_event_new_upstream_force_key_unit(Gst.CLOCK_TIME_NONE, True, 0))
         return Gst.FlowReturn.OK
 
     def _trim(self):
@@ -526,7 +548,9 @@ class Recorder:
         parse = "opusparse" if acaps and "opus" in acaps.get_structure(0).get_name() else "aacparse"
         scale = [""]
         if height and height < h:
-            scale = self._scalers(round(w * height / h / 2) * 2, height)
+            th = max(2, height // 2 * 2)
+            tw = max(2, round(w * th / h / 2) * 2)
+            scale = self._scalers(tw, th)
         elif strict:
             scale = self._scalers(w, h)
         if strict:
@@ -563,10 +587,11 @@ class Recorder:
             if soft:
                 ways.append(f"! {dec} ! queue ! {SOFT} ! {RAW},{size} ! queue name=cut ! {soft} ! h264parse")
             _, enc, raw, conv = pick_encoder()
-            ways.append(f"! {dec} ! queue ! {conv} ! {raw},{size} ! queue name=cut ! {enc} ! h264parse")
+            mid = "" if dec.endswith("vapostproc") and conv == "vapostproc" else f"! {conv} "
+            ways.append(f"! {dec} ! queue {mid}! {raw},{size} ! queue name=cut ! {enc} ! h264parse")
         if not ways:
             raise EngineError("No H.264 decoder found, only the original resolution can be saved")
-        return ways
+        return list(dict.fromkeys(ways))
 
     @staticmethod
     def _write(text, path, tracks, first, start, end, timeout):

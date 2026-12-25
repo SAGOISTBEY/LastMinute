@@ -38,7 +38,6 @@
   "cliptab": "Klipler",
   "general": "Genel",
   "about": "Hakkında",
-  "hotkey": "Kısayol tuşu",
   "openfolder": "Klasörü aç",
   "resolution_info": "Kaydedilen klibin boyutu",
   "length_info": "Ne kadarı kaydedilsin",
@@ -64,5 +63,17 @@
   "idle": "Şu an kayıt yapılmıyor",
   "language": "Dil",
   "language_info": "Hemen değişir",
-  "syslang": "Sistem dili"
+  "syslang": "Sistem dili",
+  "keys": "Kısayollar",
+  "bar_info": "Tam ekran oyunlarda da çalışır",
+  "save_now": "Hemen kaydet",
+  "save_now_info": "Çubuğu açmadan kaydeder",
+  "key_none": "Yok",
+  "key_press": "Yeni tuşlara bas … (Esc: vazgeç)",
+  "key_taken": "%1 zaten kullanılıyor",
+  "key_modifier": "Ctrl, Alt veya Meta ile birlikte kullan ya da bir F tuşu seç",
+  "key_elsewhere": "Masaüstün belirliyor: onun ayarlarından değiştir",
+  "in_bar": "Çubuk açıkken",
+  "in_bar_info": "Oyun tam ekranda kalır",
+  "close": "Kapat"
 }

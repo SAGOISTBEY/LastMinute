@@ -12,6 +12,9 @@ last five minutes of your screen in memory and only writes a file when you ask f
 ## Features
 
 - **Alt+Z** opens a bar on top of your game: pick 720p, 1080p, 2K or 4K, pick the folder, save
+- The game stays in fullscreen and keeps the keyboard; the bar listens to the arrow keys,
+  Enter and Escape (KDE Plasma and X11)
+- Choose your own hotkeys, also one that saves right away without opening the bar
 - The bar opens on the screen where your mouse is
 - English, German, Turkish, French, Spanish and Italian; a new language is one file in
   `lastminute/lang`
@@ -78,12 +81,12 @@ On Wayland your desktop asks once which screen may be recorded.
 
 | | Hotkey | Bar |
 |---|---|---|
-| KDE Plasma | Alt+Z, change it in the System Settings | above everything |
+| KDE Plasma | Alt+Z, change it in the app | above everything |
 | GNOME 48+ | your desktop asks once | normal window on top |
 | GNOME before 48 on Wayland | bind `lastminute --toggle` to a key | normal window on top |
 | Hyprland | bind it in the Hyprland settings | above everything |
 | Sway and others on Wayland | bind `lastminute --toggle` to a key | above everything |
-| Every desktop on X11 | Alt+Z | normal window on top |
+| Every desktop on X11 | Alt+Z, change it in the app | above everything |
 
 Tested so far:
 
@@ -113,6 +116,7 @@ the interface. `./run.py` starts it without installing.
 python3 tests/test_ui.py                          # opens every tab, in Turkish (i and İ are special)
 python3 tests/test_engine.py                      # recording and saving (needs ffmpeg)
 dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey
+python3 tests/kwin_test.py                        # a fullscreen game keeps the focus (KDE, invisible)
 tests/distros.sh                                  # everything on four distributions (podman)
 ```
 

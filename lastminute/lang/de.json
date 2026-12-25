@@ -38,7 +38,6 @@
   "cliptab": "Clips",
   "general": "Allgemein",
   "about": "Info",
-  "hotkey": "Tastenkürzel",
   "openfolder": "Ordner öffnen",
   "resolution_info": "Größe des gespeicherten Clips",
   "length_info": "Wie viel gespeichert wird",
@@ -64,5 +63,17 @@
   "idle": "Es wird nichts aufgenommen",
   "language": "Sprache",
   "language_info": "Ändert sich sofort",
-  "syslang": "Systemsprache"
+  "syslang": "Systemsprache",
+  "keys": "Tasten",
+  "bar_info": "Geht auch in Vollbild-Spielen",
+  "save_now": "Sofort speichern",
+  "save_now_info": "Speichert, ohne die Leiste zu öffnen",
+  "key_none": "Keine",
+  "key_press": "Neue Tasten drücken … (Esc: abbrechen)",
+  "key_taken": "%1 ist schon belegt",
+  "key_modifier": "Bitte mit Strg, Alt oder Meta kombinieren oder eine F-Taste nehmen",
+  "key_elsewhere": "Dein Desktop entscheidet: in dessen Einstellungen ändern",
+  "in_bar": "Solange die Leiste offen ist",
+  "in_bar_info": "Das Spiel bleibt im Vollbild",
+  "close": "Schließen"
 }

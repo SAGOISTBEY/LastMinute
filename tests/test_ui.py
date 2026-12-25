@@ -21,7 +21,7 @@ if "LM_TEST" not in os.environ:          # run in a clean environment and watch 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from lastminute import app as A, i18n  # noqa: E402
 from PySide6.QtCore import QEvent, QEventLoop, QPointF, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QMouseEvent  # noqa: E402
+from PySide6.QtGui import QKeyEvent, QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 SRC = "videotestsrc is-live=true pattern=ball ! video/x-raw,format=NV12,width=1920,height=1080,framerate=30/1"
@@ -34,7 +34,39 @@ def start(self, sound=0):
 
 
 A.Backend.start = start
-A.Hotkey.start = lambda self: self.bound.emit("Alt+Z")
+
+
+class Keys:                              # instead of the hotkeys of the real desktop
+    taken, log = 0x04000000 | 0x51, []   # Ctrl+Q
+
+    def __init__(self):
+        self.now = {}
+
+    def key(self, action):
+        return self.now.get(action, 0)
+
+    def set(self, action, key):
+        if key != self.taken:
+            self.now[action] = key
+        return key != self.taken
+
+    def pause(self, action, on):
+        self.log.append((action, on))
+
+    def navigate(self, on):
+        self.log.append(on)
+
+    def close(self):
+        pass
+
+
+def start_keys(self):
+    self.impl = Keys()
+    self.bound.emit("toggle-bar", "Alt+Z")
+
+
+A.Hotkey.start = start_keys
+A.Hotkey.editable = True
 A.App._notify = lambda self, title, text: print("message:", title, text)
 code = [1]
 
@@ -67,8 +99,8 @@ def run(a, q):
             break
     clips = a.b.clips
     assert len(clips) == 2, clips
-    step = (a.main.width() - 48) / 5
-    for i, name in enumerate(("video", "sound", "clips", "general", "about")):
+    step = (a.main.width() - 48) / 6
+    for i, name in enumerate(("video", "sound", "clips", "keys", "general", "about")):
         click(24 + step * (i + 0.5), 142)
         wait(450)
         assert a.main.property("tab") == i, name
@@ -83,7 +115,7 @@ def run(a, q):
     texts = {}
     for lang in A.LANGUAGES:              # every language, switched while running
         a.b.setLanguage(lang)
-        a.main.setProperty("tab", 3)
+        a.main.setProperty("tab", 4)
         wait(300)
         picture(a.main, "language_" + lang)
         texts[lang] = a.b.ready
@@ -92,9 +124,44 @@ def run(a, q):
     print(texts)
     assert len(set(texts.values())) == len(texts)
     a.b.setLanguage("tr")
+    def press(key, mods=Qt.NoModifier):
+        q.sendEvent(a.main, QKeyEvent(QEvent.KeyPress, key, mods))
+    a.main.setProperty("tab", 3)
+    a.main.requestActivate()
+    wait(400)
+    width = a.main.width()
+    change = lambda: click(width - 24 - 16 - 38 - 8 - 40, 184 + 35)  # noqa: E731
+    change()
+    wait(100)
+    assert Keys.log[-1] == ("save-clip", True), Keys.log
+    picture(a.main, "typing")
+    press(Qt.Key_Control, Qt.ControlModifier)
+    press(Qt.Key_K)                       # would block typing
+    assert a.b.keyError == A.T["key_modifier"] and a.b.barKey == "Alt+Z"
+    press(Qt.Key_Q, Qt.ControlModifier)   # taken
+    assert "Ctrl+Q" in a.b.keyError and a.b.barKey == "Alt+Z"
+    picture(a.main, "taken")
+    press(Qt.Key_R, Qt.ControlModifier | Qt.ShiftModifier)
+    assert a.b.barKey == "Ctrl+Shift+R" == a.b.cfg["key_bar"], a.b.barKey
+    assert Keys.log[-1] == ("save-clip", False), Keys.log
+    a.b.setKeys("save-clip", int(Qt.Key_F9), 0)
+    assert a.b.saveKey == "F9" and not a.b.setKeys("save-clip", int(Qt.Key_R), 0x06000000)   # used by the bar
+    wait(200)
+    picture(a.main, "keys_set")
+    a.b.clearKeys("save-clip")
+    assert a.b.saveKey == "" == a.b.cfg["key_save"]
     a.toggle_bar()
     wait(600)
+    assert Keys.log[-1] is True
+    a.b.set("seconds", 60)
+    for what, key, want in (("right", "seconds", 120), ("left", "seconds", 60), ("down", "height", 720),
+                            ("down", "height", 720), ("up", "height", 1080), ("up", "height", 1080)):
+        a._pressed("bar-" + what)
+        assert a.b.cfg[key] == want, (what, a.b.cfg[key])
     picture(a.bar, "bar")
+    a._pressed("bar-close")
+    wait(100)
+    assert not a.bar.isVisible() and Keys.log[-1] is False
     a.b.copyAbout()
     text = q.clipboard().text()
     assert A.__version__ in text

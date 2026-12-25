@@ -4,7 +4,7 @@ import QtQuick.Layouts
 Window {
     id: win
     property alias tab: tabs.current
-    width: 800; height: 660; minimumWidth: 720; minimumHeight: 480
+    width: 860; height: 660; minimumWidth: 800; minimumHeight: 480
     visible: false
     color: "#121215"
     title: "LastMinute"
@@ -37,7 +37,7 @@ Window {
             id: tabs
             Layout.fillWidth: true
             names: [{icon: "video", label: T.video}, {icon: "sound", label: T.sound}, {icon: "clips", label: T.cliptab},
-                    {icon: "settings", label: T.general}, {icon: "info", label: T.about}]
+                    {icon: "key", label: T.keys}, {icon: "settings", label: T.general}, {icon: "info", label: T.about}]
         }
 
         Item {
@@ -128,6 +128,14 @@ Window {
 
             Page {
                 open: tabs.current === 3
+                KeyCard { icon: "key"; title: T.open_bar; info: backend.barKey || backend.keysEditable ? T.bar_info : T.nokey; action: "toggle-bar"; keys: backend.barKey }
+                KeyCard { icon: "save"; title: T.save_now; info: T.save_now_info; action: "save-clip"; keys: backend.saveKey }
+                Card { icon: "size"; title: T.in_bar; info: T.in_bar_info; visible: backend.keysEditable; below: [KeyHints { size: 13 }] }
+                Text { visible: !backend.keysEditable; text: T.key_elsewhere; color: "#94949e"; font.pixelSize: 12; Layout.leftMargin: 6; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            }
+
+            Page {
+                open: tabs.current === 4
                 Card {
                     icon: "folder"; title: T.folder; info: backend.folder
                     Chip { label: T.change; onClicked: controller.chooseFolder(false) }
@@ -137,23 +145,10 @@ Window {
                     icon: "globe"; title: T.language; info: T.language_info
                     Picker { menu: popup; implicitWidth: 200; choices: backend.languages; value: backend.language; onChosen: v => backend.setLanguage(v) }
                 }
-                Card {
-                    icon: "key"; title: T.hotkey; info: backend.hotkey ? T.open_bar : T.nokey
-                    Repeater {
-                        model: backend.hotkey ? backend.hotkey.split("+") : []
-                        Rectangle {
-                            required property string modelData
-                            implicitWidth: Math.max(38, cap.implicitWidth + 22); implicitHeight: 34; radius: 8
-                            color: "#f4f4f5"; border.width: 1; border.color: "#b4b4bd"
-                            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 } height: 4; radius: 4; color: "#c4c4cc" }
-                            Text { id: cap; anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: parent.modelData; color: "#1b1b20"; font.pixelSize: 14; font.bold: true }
-                        }
-                    }
-                }
                 Card { icon: "power"; title: T.autostart; info: T.autostart_info; Switch { on: backend.autostart; onToggled: backend.setAutostart(!backend.autostart) } }
             }
 
-            About { open: tabs.current === 4 }
+            About { open: tabs.current === 5 }
         }
     }
 

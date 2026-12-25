@@ -17,7 +17,8 @@ class Config(dict):
     def __init__(self):
         super().__init__(seconds=60, fps=60, height=0, folder=_videos(), system_audio=True,
                          microphone=False, speaker="", mic="", speaker_volume=100, mic_volume=100, token="", screen="",
-                         record=True, language="")
+                         record=True, language="",
+                         key_bar="Alt+Z", key_save="")
         try:
             with open(FILE) as f:
                 saved = json.load(f)

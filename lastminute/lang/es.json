@@ -38,7 +38,6 @@
   "cliptab": "Clips",
   "general": "General",
   "about": "Acerca de",
-  "hotkey": "Atajo de teclado",
   "openfolder": "Abrir carpeta",
   "resolution_info": "Tamaño del clip guardado",
   "length_info": "Cuánto se guarda",
@@ -64,5 +63,17 @@
   "idle": "No se está grabando",
   "language": "Idioma",
   "language_info": "Cambia al instante",
-  "syslang": "Idioma del sistema"
+  "syslang": "Idioma del sistema",
+  "keys": "Atajos",
+  "bar_info": "También en juegos a pantalla completa",
+  "save_now": "Guardar al momento",
+  "save_now_info": "Guarda sin abrir la barra",
+  "key_none": "Ninguno",
+  "key_press": "Pulsa las teclas nuevas … (Esc: cancelar)",
+  "key_taken": "%1 ya está en uso",
+  "key_modifier": "Combínala con Ctrl, Alt o Meta, o usa una tecla F",
+  "key_elsewhere": "Lo decide tu escritorio: cámbialo en sus ajustes",
+  "in_bar": "Con la barra abierta",
+  "in_bar_info": "El juego sigue a pantalla completa",
+  "close": "Cerrar"
 }

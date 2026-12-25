@@ -38,7 +38,6 @@
   "cliptab": "Clips",
   "general": "Général",
   "about": "À propos",
-  "hotkey": "Raccourci",
   "openfolder": "Ouvrir le dossier",
   "resolution_info": "Taille du clip sauvegardé",
   "length_info": "Durée à sauvegarder",
@@ -64,5 +63,17 @@
   "idle": "Aucun enregistrement en cours",
   "language": "Langue",
   "language_info": "Change immédiatement",
-  "syslang": "Langue du système"
+  "syslang": "Langue du système",
+  "keys": "Raccourcis",
+  "bar_info": "Marche aussi dans les jeux en plein écran",
+  "save_now": "Sauvegarder aussitôt",
+  "save_now_info": "Sauvegarde sans ouvrir la barre",
+  "key_none": "Aucun",
+  "key_press": "Appuyez sur les touches … (Échap : annuler)",
+  "key_taken": "%1 est déjà utilisé",
+  "key_modifier": "Combinez avec Ctrl, Alt ou Meta, ou prenez une touche F",
+  "key_elsewhere": "Géré par le bureau : modifiez dans ses paramètres",
+  "in_bar": "Quand la barre est ouverte",
+  "in_bar_info": "Le jeu reste en plein écran",
+  "close": "Fermer"
 }

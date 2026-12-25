@@ -147,24 +147,38 @@ class Shortcuts(Portal):
     """Global hotkey for desktops like GNOME (48+) and Hyprland."""
     interface = SHORTCUTS
 
-    def __init__(self, action, text, pressed, on_bound):
-        super().__init__(lambda cancelled: on_bound(""))
+    def __init__(self, actions, pressed, on_bound):
+        """actions: [(id, description, wanted key such as "Alt+Z")]"""
+        def failed(_cancelled):
+            for action, _, _ in actions:
+                on_bound(action, "")
+        super().__init__(failed)
         try:                     # tells the portal who we are; missing in old versions
             self.bus.call_sync(BUS, PATH, "org.freedesktop.host.portal.Registry", "Register",
                                GLib.Variant("(sa{sv})", (APP_ID, {})), None, Gio.DBusCallFlags.NONE, 3000, None)
         except GLib.Error:
             pass
 
+        def entry(action, text, key):
+            d = {"description": GLib.Variant("s", text)}
+            if key:
+                *mods, last = key.split("+")
+                d["preferred_trigger"] = GLib.Variant("s", "+".join([m.upper() for m in mods] + [last.lower()]))
+            return action, d
+
         def bind(results):
             self.session = session = results["session_handle"]
-            self._listen(SHORTCUTS, "Activated", PATH,
-                         lambda *a: a[5].unpack()[:2] == (session, action) and pressed())
+
+            def activated(*a):
+                where, action = a[5].unpack()[:2]
+                if where == session and action in [x[0] for x in actions]:
+                    pressed(action)
+            self._listen(SHORTCUTS, "Activated", PATH, activated)
             self._call("BindShortcuts", lambda t: GLib.Variant("(oa(sa{sv})sa{sv})", (
-                session, [(action, {"description": GLib.Variant("s", text),
-                                    "preferred_trigger": GLib.Variant("s", "ALT+z")})],
-                "", {"handle_token": t})), bound)
+                session, [entry(*x) for x in actions], "", {"handle_token": t})), bound)
 
         def bound(results):
-            found = [p.get("trigger_description", "") for i, p in results.get("shortcuts", []) if i == action]
-            on_bound((found[0] or "?") if found else "")
+            found = {i: p.get("trigger_description", "") for i, p in results.get("shortcuts", [])}
+            for action, _, _ in actions:
+                on_bound(action, found.get(action, ""))
         self._create(bind)

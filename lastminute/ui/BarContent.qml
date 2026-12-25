@@ -1,7 +1,7 @@
 import QtQuick
 
 Rectangle {
-    implicitWidth: row.implicitWidth + 44; implicitHeight: 84
+    implicitWidth: row.implicitWidth + 44; implicitHeight: 112
     radius: 20; border.color: "#5a2a30"; border.width: 1
     gradient: Gradient {
         orientation: Gradient.Horizontal
@@ -10,15 +10,19 @@ Rectangle {
         GradientStop { position: 1; color: "#f516161a" }
     }
     focus: true
-    Keys.onEscapePressed: controller.closeBar()
-    Keys.onReturnPressed: saveButton.go()
-    Keys.onEnterPressed: saveButton.go()
+    Keys.onEscapePressed: controller.navigate("close")
+    Keys.onReturnPressed: controller.navigate("save")
+    Keys.onEnterPressed: controller.navigate("save")
+    Keys.onLeftPressed: controller.navigate("left")
+    Keys.onRightPressed: controller.navigate("right")
+    Keys.onUpPressed: controller.navigate("up")
+    Keys.onDownPressed: controller.navigate("down")
 
     component Line: Rectangle { width: 1; height: 40; color: "#36363d"; anchors.verticalCenter: parent.verticalCenter }
 
     Row {
         id: row
-        anchors.centerIn: parent
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 16 }
         spacing: 16
         Status { anchors.verticalCenter: parent.verticalCenter; width: Math.max(230, implicitWidth) }
         Line {}
@@ -50,4 +54,5 @@ Rectangle {
             Chip { icon: "close"; implicitWidth: 40; onClicked: controller.closeBar() }
         }
     }
+    KeyHints { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 } }
 }

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QS
 from . import APP_ID, APP_NAME, __version__
 from .config import Config
 from .engine import EngineError, Recorder, audio_devices, gst_version, has, pick_encoder
-from .hotkey import Hotkey, desktop
+from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
 from .i18n import LANGUAGES, T, duration, load, locale
 from .pointer import Pointer
 from .portal import CAST, ScreenCast, available
@@ -30,6 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(HERE, "ui", "lastminute.png")
 AUTOSTART = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                          "autostart", APP_ID + ".desktop")
+# in the user's own folder: /tmp is shared with other users
+SOCKET = os.path.join(os.environ["XDG_RUNTIME_DIR"], APP_ID + ".sock") if os.environ.get("XDG_RUNTIME_DIR") else APP_ID
 LENGTHS = (30, 60, 120, 300)
 HEIGHTS = [(720, "720p"), (1080, "1080p"), (1440, "2K"), (2160, "4K")]
 
@@ -70,7 +72,8 @@ class Backend(QObject):
         super().__init__()
         self.cfg = Config()
         load(self.cfg["language"])
-        self.state, self.key = "stopped", ""
+        self.state, self.hotkey = "stopped", None
+        self.keys, self.key_error = {BAR: "", SAVE: ""}, ""
         self.x11, self.sound = x11(), 0
         self.names, self.jobs = set(), queue.Queue()      # clips being written
         self.devices = [], []
@@ -101,7 +104,10 @@ class Backend(QObject):
     microphone = Property(str, lambda self: self._chosen(1), notify=changed)
     status = Property(str, lambda self: self.state, notify=changed)
     isSaving = Property(bool, lambda self: bool(self.names), notify=changed)
-    hotkey = Property(str, lambda self: self.key, notify=changed)
+    barKey = Property(str, lambda self: self.keys[BAR], notify=changed)
+    saveKey = Property(str, lambda self: self.keys[SAVE], notify=changed)
+    keysEditable = Property(bool, lambda self: bool(self.hotkey and self.hotkey.editable), notify=changed)
+    keyError = Property(str, lambda self: self.key_error, notify=changed)
     autostart = Property(bool, lambda self: os.path.exists(AUTOSTART), notify=changed)
     buffered = Property(float, lambda self: min(self.rec.buffered(), self.cfg["seconds"]), notify=tick)
     language = Property(str, _get("language"), notify=changed)
@@ -132,6 +138,45 @@ class Backend(QObject):
         if self.state != "recording":
             return T["idle"] if self.state == "stopped" else ""
         return T["ready"].replace("%1", duration(min(self.rec.buffered() + 0.1, self.cfg["seconds"])))
+
+    CONFIG = {BAR: "key_bar", SAVE: "key_save"}
+
+    def bound(self, action, key):
+        self.keys[action] = key
+        self.changed.emit()
+
+    @Slot(bool)
+    def typeKeys(self, on):
+        """While new keys are typed, the current ones must not do anything."""
+        self.key_error = ""
+        self.hotkey.suspend(on)
+        self.changed.emit()
+
+    @Slot(str, int, int, result=bool)
+    def setKeys(self, action, key, modifiers):
+        """False: go on typing (only a modifier so far, or not possible)"""
+        combined = combine(key, modifiers)
+        if combined is None:
+            return False
+        if combined == 0:
+            self.key_error = T["key_modifier"]
+        elif name(combined) in [k for a, k in self.keys.items() if a != action] \
+                or not self.hotkey.set(action, combined):
+            self.key_error = T["key_taken"].replace("%1", name(combined))
+        else:
+            self.key_error = ""
+            self.cfg[self.CONFIG[action]] = name(combined)
+            self.cfg.save()
+        self.changed.emit()
+        return not self.key_error
+
+    @Slot(str)
+    def clearKeys(self, action):
+        self.key_error = ""
+        self.hotkey.set(action, 0)
+        self.cfg[self.CONFIG[action]] = ""
+        self.cfg.save()
+        self.changed.emit()
 
     @Slot(str)
     def setLanguage(self, code):
@@ -399,10 +444,13 @@ class App:
         if not self.main or not self.bar:
             sys.exit("LastMinute: the interface could not be loaded")
         self.pointer = Pointer("KDE" in desktop())
-        self.hotkey = Hotkey(T["open_bar"], self.b.x11)
-        self.hotkey.pressed.connect(self.toggle_bar)
-        self.hotkey.bound.connect(self._bound)
+        self.hotkey = self.b.hotkey = Hotkey({BAR: T["open_bar"], SAVE: T["save_now"]}, self.b.x11,
+                                             {a: self.b.cfg[k] for a, k in self.b.CONFIG.items()})
+        self.hotkey.pressed.connect(self._pressed)
+        self.hotkey.bound.connect(self.b.bound)
         self.hotkey.start()
+        self.bar.setProperty("focusless", self.hotkey.editable)
+        self.bar.visibleChanged.connect(lambda _=None: self.hotkey.navigate(self.bar.isVisible()))
         self._tray()
         self.b.notify.connect(self._notify)
         if not hidden:
@@ -416,9 +464,32 @@ class App:
         roots = self.engine.rootObjects()
         return roots[-1] if len(roots) > before else None
 
-    def _bound(self, key):
-        self.b.key = key
-        self.b.changed.emit()
+    def _pressed(self, action):
+        if action == BAR:
+            self.toggle_bar()
+        elif action == SAVE:
+            self.b.save()
+        elif self.bar.property("visible"):
+            self.navigate(action[4:])
+
+    def navigate(self, what):
+        """The keys of the bar: left, right, up, down, save, close"""
+        if what in ("left", "right"):
+            values = list(LENGTHS)
+        else:
+            source = self.b.rec.size()[1]
+            values = [h for h, _ in HEIGHTS if not source or h <= source]
+        if what in ("left", "right", "up", "down"):
+            key = "seconds" if what in ("left", "right") else "height"
+            now = self.b.cfg[key] or values[-1:][0] if values else 0
+            i = max((i for i, v in enumerate(values) if v <= now), default=0)
+            i += 1 if what in ("right", "up") else -1
+            if 0 <= i < len(values):
+                self.b.set(key, values[i])
+            return
+        if what.startswith("save"):
+            self.b.save()
+        self.bar.setProperty("visible", False)
 
     def _notify(self, title, text):
         try:                      # works without a tray, too (GNOME)
@@ -441,6 +512,10 @@ class App:
         app = self
 
         class Controller(QObject):
+            @Slot(str)
+            def navigate(self, what):
+                app.navigate(what)
+
             @Slot()
             def closeBar(self):
                 app.bar.setProperty("visible", False)
@@ -506,6 +581,7 @@ class App:
     def quit(self):
         """Cleans up, after the event loop has ended."""
         self.b.finish()
+        self.bar.setProperty("visible", False)
         self.hotkey.release()
         self.b.timer.stop()
         self.b.rec.stop()
@@ -534,7 +610,7 @@ def main():
 
     # only one instance: hand the command to the running one
     sock = QLocalSocket()
-    sock.connectToServer(APP_ID)
+    sock.connectToServer(SOCKET)
     if sock.waitForConnected(300):
         if not a.hidden:
             sock.write(word.encode())
@@ -554,10 +630,10 @@ def main():
     qapp.setWindowIcon(QIcon(ICON))
     qapp.setQuitOnLastWindowClosed(False)
 
-    QLocalServer.removeServer(APP_ID)
+    QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    server.listen(APP_ID)
+    server.listen(SOCKET)
 
     app = App(qapp, a.hidden or a.toggle)
 

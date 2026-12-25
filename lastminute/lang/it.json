@@ -38,7 +38,6 @@
   "cliptab": "Clip",
   "general": "Generale",
   "about": "Info",
-  "hotkey": "Scorciatoia",
   "openfolder": "Apri cartella",
   "resolution_info": "Dimensione della clip salvata",
   "length_info": "Quanto viene salvato",
@@ -64,5 +63,17 @@
   "idle": "Nessuna registrazione in corso",
   "language": "Lingua",
   "language_info": "Cambia subito",
-  "syslang": "Lingua di sistema"
+  "syslang": "Lingua di sistema",
+  "keys": "Tasti",
+  "bar_info": "Funziona anche nei giochi a schermo intero",
+  "save_now": "Salva subito",
+  "save_now_info": "Salva senza aprire la barra",
+  "key_none": "Nessuno",
+  "key_press": "Premi i nuovi tasti … (Esc: annulla)",
+  "key_taken": "%1 è già in uso",
+  "key_modifier": "Usa Ctrl, Alt o Meta, oppure un tasto F",
+  "key_elsewhere": "Decide il desktop: cambia nelle sue impostazioni",
+  "in_bar": "Con la barra aperta",
+  "in_bar_info": "Il gioco resta a schermo intero",
+  "close": "Chiudi"
 }

@@ -110,13 +110,16 @@ cast.close()
 orig_call = Gio.DBusConnection.call_sync
 press, bound = [], []
 Gio.DBusConnection.call_sync = lambda *a: None      # Registry is optional
-keys = portal.Shortcuts("toggle-bar", "Open", lambda: press.append(1), bound.append)
+keys = portal.Shortcuts([("toggle-bar", "Open", "Alt+Z"), ("save-clip", "Save", "")],
+                        press.append, lambda *a: bound.append(a))
 Gio.DBusConnection.call_sync = orig_call
 wait(lambda: bound)
-assert bound == ["Alt+Z"] and seen["BindShortcuts"][1][0][1]["preferred_trigger"] == "ALT+z"
+assert bound == [("toggle-bar", "Alt+Z"), ("save-clip", "")]
+assert "preferred_trigger" not in seen["BindShortcuts"][1][1][1]
+assert seen["BindShortcuts"][1][0][1]["preferred_trigger"] == "ALT+z"
 for name in ("other", "toggle-bar"):
     server.emit_signal(None, portal.PATH, portal.SHORTCUTS, "Activated",
                        GLib.Variant("(osta{sv})", (SESSION, name, 0, {})))
 wait(lambda: press)
-assert press == [1]
+assert press == ["toggle-bar"]
 print("OK")

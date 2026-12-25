@@ -38,7 +38,6 @@
   "cliptab": "Clips",
   "general": "General",
   "about": "About",
-  "hotkey": "Hotkey",
   "openfolder": "Open folder",
   "resolution_info": "Size of the saved clip",
   "length_info": "How much is saved",
@@ -64,5 +63,17 @@
   "idle": "Nothing is being recorded",
   "language": "Language",
   "language_info": "Changes at once",
-  "syslang": "System language"
+  "syslang": "System language",
+  "keys": "Hotkeys",
+  "bar_info": "Also works in fullscreen games",
+  "save_now": "Save right away",
+  "save_now_info": "Saves without opening the bar",
+  "key_none": "None",
+  "key_press": "Press the new keys … (Esc: cancel)",
+  "key_taken": "%1 is already in use",
+  "key_modifier": "Use it with Ctrl, Alt or Meta, or take an F key",
+  "key_elsewhere": "Your desktop decides: change it in its settings",
+  "in_bar": "While the bar is open",
+  "in_bar_info": "The game stays in fullscreen",
+  "close": "Close"
 }

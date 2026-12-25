@@ -24,10 +24,13 @@ visible() { xdotool search --onlyvisible --name '^LastMinute$' 2>/dev/null | wc 
 [ "$(visible)" = 0 ] || fail "bar is open too early"
 xdotool key alt+z; sleep 2
 [ "$(visible)" -ge 1 ] || fail "Alt+Z did not open the bar"
+eval "$(xdotool search --onlyvisible --name '^LastMinute$' getwindowgeometry --shell | tail -5)"
+[ "$X" -ge 0 ] && [ $((X + WIDTH)) -le "$(xdotool getdisplaygeometry | cut -d' ' -f1)" ] || fail "the bar is wider than the screen: $X $WIDTH"
 xdotool key alt+z; sleep 1
 [ "$(visible)" = 0 ] || fail "Alt+Z did not close the bar"
 xdotool key alt+z; sleep 2
-xdotool search --onlyvisible --name '^LastMinute$' windowfocus 2>/dev/null; sleep 1
+# no window manager gives the bar the focus here: its keys are grabbed
+xdotool key Down; sleep 0.5; xdotool key Up; sleep 0.5
 xdotool key Return; sleep 4
 clip=$(find ~ -name 'LastMinute_*.mp4' 2>/dev/null | head -1)
 [ -n "$clip" ] || fail "Enter did not save a clip"
@@ -35,6 +38,19 @@ ffprobe -v error -show_entries stream=codec_name,width,height,duration -of csv=p
 want=$(xdotool getdisplaygeometry | tr ' ' ,)
 ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$clip" | grep -q "^$want" \
     || fail "clip is not as large as the screen ($want)"
+"$app" --quit; sleep 2
+mkdir -p ~/.config/lastminute
+echo '{"key_bar": "Ctrl+Shift+R", "key_save": "F9"}' > ~/.config/lastminute/config.json
+dbus-run-session "$app" --hidden >>/tmp/app.log 2>&1 &
+sleep 6
+xdotool key alt+z; sleep 1.5
+[ "$(visible)" = 0 ] || fail "the old hotkey still works"
+xdotool key ctrl+shift+r; sleep 1.5
+[ "$(visible)" -ge 1 ] || fail "the own hotkey did not open the bar"
+xdotool key Escape; sleep 1
+[ "$(visible)" = 0 ] || fail "Escape did not close the bar"
+xdotool key F9; sleep 4
+[ "$(find ~ -name 'LastMinute_*.mp4' | wc -l)" = 2 ] || fail "the save key did not save"
 "$app" --quit; sleep 2
 grep -E 'Error|error|Traceback|Fatal' /tmp/app.log && fail "errors in the log"
 pgrep -f 'lastminute-app/run.py' >/dev/null && fail "did not quit"

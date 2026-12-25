@@ -65,12 +65,26 @@ detect_distro() {
     if [ ! -r "$OS_RELEASE" ]; then
         return
     fi
-    local id="" id_like="" pretty=""
-    # shellcheck disable=SC1090
-    eval "$(grep -E '^(ID|ID_LIKE|PRETTY_NAME)=' "$OS_RELEASE" || true)"
-    id="${ID:-}"
-    id_like="${ID_LIKE:-}"
-    pretty="${PRETTY_NAME:-$id}"
+    local id="" id_like="" pretty="" line k v
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        case "$line" in
+            ID=*|ID_LIKE=*|PRETTY_NAME=*)
+                k="${line%%=*}"
+                v="${line#*=}"
+                case "$v" in
+                    \"*\") v="${v#\"}"; v="${v%\"}" ;;
+                    \'*\') v="${v#\'}"; v="${v%\'}" ;;
+                esac
+                case "$k" in
+                    ID) id="$v" ;;
+                    ID_LIKE) id_like="$v" ;;
+                    PRETTY_NAME) pretty="$v" ;;
+                esac
+                ;;
+        esac
+    done < "$OS_RELEASE"
+    pretty="${pretty:-$id}"
     DISTRO_LABEL="${pretty:-Unknown Linux}"
     local tokens=" ${id} ${id_like} "
     case "$tokens" in
@@ -100,12 +114,20 @@ rpmfusion_enabled() {
     dnf repolist --enabled 2>/dev/null | grep -i 'rpmfusion-free' >/dev/null
 }
 
+has_tty() {
+    ( : </dev/tty ) 2>/dev/null
+}
+
 build_pkg_cmd() {
     PKG_CMD=""
     PKG_NOTE=""
+    PKG_UPDATE_ARGS=()
+    PKG_ARGS=()
+    local sudo_cmd=()
     local sudo_prefix=""
     if [ "$(id -u)" -ne 0 ]; then
         if command -v sudo >/dev/null 2>&1; then
+            sudo_cmd=(sudo)
             sudo_prefix="sudo "
         else
             PKG_NOTE="Run as root or install sudo to install system packages automatically."
@@ -114,34 +136,47 @@ build_pkg_cmd() {
     fi
     case "$DISTRO_FAMILY" in
         arch)
-            local flag="--needed"
-            [ "$ASSUME_YES" = 1 ] && flag="--noconfirm --needed"
-            PKG_CMD="${sudo_prefix}pacman -S ${flag} git pyside6 python-gobject gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt"
+            local flags=(--needed)
+            [ "$ASSUME_YES" = 1 ] && flags=(--noconfirm --needed)
+            local pkgs=(git pyside6 python-gobject gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt qt6-wayland)
+            PKG_ARGS=("${sudo_cmd[@]}" pacman -S "${flags[@]}" "${pkgs[@]}")
+            PKG_CMD="${sudo_prefix}pacman -S ${flags[*]} ${pkgs[*]}"
             if compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
-                PKG_NOTE="Tip: for AMD/Intel VA-API hardware encoding, also install gst-plugin-va (or gst-plugin-qsv for Intel QSV)."
+                PKG_NOTE="Tip: for AMD/Intel VA-API hardware encoding, also install gst-plugin-va."
             fi
             ;;
         ubuntu)
-            local pkgs="git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0"
-            PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y ${pkgs}"
+            local pkgs=(git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0)
+            PKG_UPDATE_ARGS=("${sudo_cmd[@]}" apt-get update)
+            PKG_ARGS=("${sudo_cmd[@]}" apt-get install -y --no-install-recommends "${pkgs[@]}")
+            PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y --no-install-recommends ${pkgs[*]}"
             ;;
         debian)
-            local pkgs="git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0 python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork qml6-module-qtquick-window qml6-module-qtquick-layouts"
-            PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y ${pkgs}"
+            local pkgs=(git python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0 python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork qml6-module-qtquick-window qml6-module-qtquick-layouts)
+            PKG_UPDATE_ARGS=("${sudo_cmd[@]}" apt-get update)
+            PKG_ARGS=("${sudo_cmd[@]}" apt-get install -y --no-install-recommends "${pkgs[@]}")
+            PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y --no-install-recommends ${pkgs[*]}"
             ;;
         fedora)
-            local pkgs="git python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free gstreamer1-plugin-openh264"
+            local pkgs=(git python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free gstreamer1-plugin-openh264)
             if rpmfusion_enabled; then
-                pkgs="$pkgs gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav"
+                pkgs+=(gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav)
             else
                 PKG_NOTE="Tip: enable RPM Fusion to get x264enc and ffmpeg (stock Fedora ships openh264enc)."
             fi
-            PKG_CMD="${sudo_prefix}dnf install -y ${pkgs}"
+            PKG_ARGS=("${sudo_cmd[@]}" dnf install -y "${pkgs[@]}")
+            PKG_CMD="${sudo_prefix}dnf install -y ${pkgs[*]}"
             ;;
         opensuse)
-            local flag=""
-            [ "$ASSUME_YES" = 1 ] && flag="-n "
-            PKG_CMD="${sudo_prefix}zypper ${flag}install git python3-pyside6 python3-gobject gstreamer-plugins-base gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0"
+            local flags=()
+            local flag_str=""
+            if [ "$ASSUME_YES" = 1 ]; then
+                flags=(-n)
+                flag_str="-n "
+            fi
+            local pkgs=(git python3-pyside6 python3-gobject gstreamer-plugins-base gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0)
+            PKG_ARGS=("${sudo_cmd[@]}" zypper "${flags[@]}" install "${pkgs[@]}")
+            PKG_CMD="${sudo_prefix}zypper ${flag_str}install ${pkgs[*]}"
             ;;
         *)
             PKG_NOTE="Unsupported/unknown distribution ($DISTRO_LABEL). See README.md for required packages."
@@ -149,9 +184,15 @@ build_pkg_cmd() {
     esac
 }
 
+run_pkg_install() {
+    if [ "${#PKG_UPDATE_ARGS[@]}" -gt 0 ]; then
+        "${PKG_UPDATE_ARGS[@]}"
+    fi
+    "${PKG_ARGS[@]}"
+}
+
 confirm_and_run() {
-    local cmd="$1"
-    say "Will run: $cmd"
+    say "Will run: $PKG_CMD"
     if [ "$DRY_RUN" = 1 ]; then
         return 0
     fi
@@ -159,7 +200,7 @@ confirm_and_run() {
         local reply=""
         if [ -t 0 ]; then
             read -r -p "Proceed with installing system packages? [y/N] " reply
-        elif [ -r /dev/tty ]; then
+        elif has_tty; then
             read -r -p "Proceed with installing system packages? [y/N] " reply </dev/tty
         else
             say "Non-interactive shell without --yes. Re-run with: bash -s -- --yes (or --no-deps)."
@@ -175,9 +216,11 @@ confirm_and_run() {
     fi
     # stdin may be this script (curl | bash): package managers must ask the terminal
     if [ "$ASSUME_YES" = 1 ]; then
-        bash -c "$cmd" </dev/null
+        run_pkg_install </dev/null
+    elif has_tty; then
+        run_pkg_install </dev/tty
     else
-        bash -c "$cmd" </dev/tty
+        run_pkg_install
     fi
 }
 
@@ -207,12 +250,12 @@ fetch_source() {
     command -v git >/dev/null 2>&1 || { warn "git is required to clone LastMinute."; exit 1; }
     if [ -d "$SRC_DIR/.git" ]; then
         say "Updating existing source checkout in $SRC_DIR ..." >&2
-        git -C "$SRC_DIR" fetch --depth 1 origin "$REF"
-        git -C "$SRC_DIR" checkout --force FETCH_HEAD
+        git -C "$SRC_DIR" fetch --depth 1 origin "$REF" >&2
+        git -C "$SRC_DIR" checkout --force FETCH_HEAD >&2
     else
         say "Cloning LastMinute ($REF) into $SRC_DIR ..." >&2
         mkdir -p "$(dirname "$SRC_DIR")"
-        git clone --depth 1 --branch "$REF" "$REPO_URL" "$SRC_DIR"
+        git clone --depth 1 --branch "$REF" "$REPO_URL" "$SRC_DIR" >&2
     fi
     printf '%s\n' "$SRC_DIR"
 }
@@ -256,8 +299,8 @@ if [ "$CHECK_ONLY" = 1 ]; then
 fi
 
 if [ "$NO_DEPS" = 0 ]; then
-    if [ -n "$PKG_CMD" ]; then
-        confirm_and_run "$PKG_CMD"
+    if [ "${#PKG_ARGS[@]}" -gt 0 ]; then
+        confirm_and_run
     fi
     [ -n "$PKG_NOTE" ] && say "$PKG_NOTE"
 fi

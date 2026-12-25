@@ -33,11 +33,69 @@ check_distro() {
 }
 
 check_distro "cachyos" $'ID=cachyos\nID_LIKE=arch\nPRETTY_NAME="CachyOS Linux"' "arch" "pacman -S --noconfirm --needed"
-check_distro "ubuntu"  $'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"' "ubuntu" "apt-get install -y"
+check_distro "cachyos-qt6-wayland" $'ID=cachyos\nID_LIKE=arch\nPRETTY_NAME="CachyOS Linux"' "arch" "qt6-wayland"
+check_distro "ubuntu"  $'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"' "ubuntu" "apt-get install -y --no-install-recommends"
 check_distro "debian"  $'ID=debian\nPRETTY_NAME="Debian GNU/Linux 13"' "debian" "python3-pyside6.qtquick"
+check_distro "debian-norecommends" $'ID=debian\nPRETTY_NAME="Debian GNU/Linux 13"' "debian" "apt-get install -y --no-install-recommends"
 check_distro "fedora"  $'ID=fedora\nPRETTY_NAME="Fedora Linux 41"' "fedora" "dnf install -y"
 check_distro "opensuse" $'ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\nPRETTY_NAME="openSUSE Tumbleweed"' "opensuse" "zypper -n install"
 check_distro "unknown" $'ID=weirdos\nPRETTY_NAME="WeirdOS 1.0"' "unknown" ""
+
+# os-release must never execute shell substitutions (no eval)
+pwn="$tmp/pwned"
+osf="$tmp/inject.os"
+printf 'ID=arch\nPRETTY_NAME="$(touch %s)Arch"\n' "$pwn" > "$osf"
+"$SETUP" --dry-run --yes --os-release "$osf" >/dev/null
+if [ -e "$pwn" ]; then
+    echo "FAIL: os-release parser executed command substitution!" >&2
+    exit 1
+fi
+echo "ok: os-release parser does not execute shell code"
+
+# Piped run without --yes and without a controlling TTY must exit cleanly
+out=$(python3 - "$SETUP" "$tmp/cachyos.os" <<'PY'
+import subprocess, sys
+setup, osf = sys.argv[1], sys.argv[2]
+with open(setup, "rb") as f:
+    p = subprocess.run(
+        ["bash", "-s", "--", "--os-release", osf],
+        stdin=f,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        text=True,
+    )
+if p.returncode == 0:
+    sys.stderr.write("FAIL: expected non-zero exit without --yes or TTY\n")
+    sys.exit(1)
+print(p.stdout, end="")
+PY
+)
+echo "$out" | grep -q "Non-interactive shell without --yes" || {
+    echo "FAIL: missing friendly non-interactive message, got:" >&2
+    echo "$out" >&2
+    exit 1
+}
+if echo "$out" | grep -q "/dev/tty: No such device"; then
+    echo "FAIL: hit /dev/tty error in non-TTY pipe:" >&2
+    echo "$out" >&2
+    exit 1
+fi
+echo "ok: non-TTY pipe without --yes fails cleanly"
+
+# install.sh wrapper quoting keeps double quotes and escapes metacharacters
+python3 - "$ROOT/install.sh" <<'PY'
+import re, subprocess, sys
+src = open(sys.argv[1]).read()
+m = re.search(r"esc_dq\(\) \{.*?\n\}", src, re.S)
+assert m, "esc_dq helper missing from install.sh"
+out = subprocess.check_output(
+    ["sh", "-c", m.group(0) + '\nprintf "%s" "$(esc_dq "$1")"', "--", 'a"b$c`d\\e'],
+    text=True,
+)
+assert out == r'a\"b\$c\`d\\e', f"unexpected esc_dq output: {out!r}"
+PY
+echo "ok: install.sh escapes wrapper metacharacters"
 
 # --check inside repo runs install.sh --check cleanly
 out=$("$SETUP" --check)

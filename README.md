@@ -1,0 +1,121 @@
+# LastMinute
+
+**Something great just happened on your screen? Press Alt+Z and save the last minute.**
+
+LastMinute is an instant-replay recorder for Linux, on Wayland and X11. It keeps the
+last five minutes of your screen in memory and only writes a file when you ask for it.
+
+![The bar](docs/bar.png)
+
+![The app](docs/main.png)
+
+## Features
+
+- **Alt+Z** opens a bar on top of your game: pick 720p, 1080p, 2K or 4K, pick the folder, save
+- The bar opens on the screen where your mouse is
+- English, German, Turkish, French, Spanish and Italian; a new language is one file in
+  `lastminute/lang`
+- The resolution is chosen **when saving** – the buffer always holds the full picture
+- 30 seconds, 1, 2 or 5 minutes, also chosen when saving
+- Recording never stops: saving does not interrupt it or clear the buffer
+- 30 / 60 / 120 fps
+- System sound and microphone, with a choice of devices and a volume for each
+- Encodes on the graphics card, the buffer lives in RAM and does not wear out your SSD
+
+## Requirements
+
+Python 3.9+, PyGObject, GStreamer with an H.264 encoder and PySide6 (the installer
+downloads PySide6 if your distribution does not have it).
+
+**Fedora** (with [RPM Fusion](https://rpmfusion.org))
+```sh
+sudo dnf install python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt \
+  gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-bad-freeworld \
+  gstreamer1-plugins-ugly gstreamer1-plugin-libav
+```
+**Ubuntu 24.04, Mint 22, Pop!_OS**
+```sh
+sudo apt install python3-gi python3-venv python3-pip gir1.2-gst-plugins-base-1.0 \
+  gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly \
+  gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-pulseaudio libxcb-cursor0
+```
+**Debian 13**: the same, plus
+```sh
+sudo apt install python3-pyside6.qtquick python3-pyside6.qtwidgets python3-pyside6.qtnetwork \
+  qml6-module-qtquick-window qml6-module-qtquick-layouts
+```
+**Arch, Manjaro, EndeavourOS**
+```sh
+sudo pacman -S --needed pyside6 python-gobject gst-plugins-good gst-plugins-bad \
+  gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt
+```
+**openSUSE Tumbleweed**
+```sh
+sudo zypper install python3-pyside6 python3-gobject gstreamer-plugins-good gstreamer-plugins-bad \
+  gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire \
+  typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0
+```
+
+## Install
+
+```sh
+git clone https://github.com/SAGOISTBEY/LastMinute.git
+cd LastMinute
+./install.sh              # for your user only, no root
+./install.sh --uninstall  # keeps clips and settings
+```
+
+On Wayland your desktop asks once which screen may be recorded.
+
+| Command | |
+|---|---|
+| `lastminute` | open the app |
+| `lastminute --toggle` | open or close the bar |
+| `lastminute --save` | save right away |
+| `lastminute --quit` | quit |
+
+## What works where
+
+| | Hotkey | Bar |
+|---|---|---|
+| KDE Plasma | Alt+Z, change it in the System Settings | above everything |
+| GNOME 48+ | your desktop asks once | normal window on top |
+| GNOME before 48 on Wayland | bind `lastminute --toggle` to a key | normal window on top |
+| Hyprland | bind it in the Hyprland settings | above everything |
+| Sway and others on Wayland | bind `lastminute --toggle` to a key | above everything |
+| Every desktop on X11 | Alt+Z | normal window on top |
+
+Tested so far:
+
+- Fedora 44, KDE Plasma 6.8, Wayland, AMD RX 7900 XTX: by hand
+- Ubuntu 24.04, Debian 13, Arch, openSUSE Tumbleweed: automatically in containers
+  (`tests/distros.sh`), on X11 with software encoding
+- Not tested on real systems: GNOME, Hyprland, Sway, NVIDIA and Intel graphics.
+  Reports are welcome.
+
+## Good to know
+
+- One screen is recorded at a time. Screens wider than 4096 pixels are scaled down.
+- The buffer uses at most an eighth of your RAM; if that is full, long clips get shorter.
+- Clips end at the moment you press save and are exactly as long as chosen. In the
+  original resolution this uses an MP4 edit list; a player that ignores those shows up to
+  about a second more at the start.
+- Without a supported graphics card the processor encodes, which costs more power.
+- Everything stays on your computer. The app does not use the network.
+
+## How it works
+
+`portal.py` asks the desktop for the screen, `engine.py` encodes it with GStreamer into a
+ring buffer and writes MP4 files, `hotkey.py` registers the hotkey, `app.py` and `ui/` are
+the interface. `./run.py` starts it without installing.
+
+```sh
+python3 tests/test_ui.py                          # opens every tab, in Turkish (i and İ are special)
+python3 tests/test_engine.py                      # recording and saving (needs ffmpeg)
+dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey
+tests/distros.sh                                  # everything on four distributions (podman)
+```
+
+## License
+
+[MIT](LICENSE) © 2026 SAGOIST

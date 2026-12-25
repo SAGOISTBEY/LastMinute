@@ -102,6 +102,57 @@ class RecorderHelperTests(unittest.TestCase):
         self.assertIsInstance(limit, int)
         self.assertGreater(limit, 0)
 
+    def test_odd_source_dimensions_rounded_for_h264(self):
+        import time
+        r = E.Recorder(seconds=5)
+        try:
+            E.pick_encoder("x264enc")
+        except E.EngineError:
+            self.skipTest("x264enc not available")
+        src = "videotestsrc is-live=true ! video/x-raw,format=BGRA,width=1707,height=960,framerate=30/1"
+        r.start(src, fps=30, system_audio=False, microphone=False, encoder="x264enc")
+        try:
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline and len(r.video.items) < 5:
+                time.sleep(0.05)
+            self.assertGreaterEqual(len(r.video.items), 5)
+            s = r.video.caps.get_structure(0)
+            self.assertEqual(s.get_int("width")[1], 1706)
+            self.assertEqual(s.get_int("height")[1], 960)
+        finally:
+            r.stop()
+
+    def test_write_odd_height_rounds_to_even(self):
+        import tempfile, time
+        r = E.Recorder(seconds=5)
+        try:
+            E.pick_encoder("x264enc")
+        except E.EngineError:
+            self.skipTest("x264enc not available")
+        src = "videotestsrc is-live=true ! video/x-raw,format=NV12,width=1280,height=720,framerate=30/1"
+        r.start(src, fps=30, system_audio=False, microphone=False, encoder="x264enc")
+        try:
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline and r.buffered() < 1.5:
+                time.sleep(0.05)
+            snap = r.snapshot(1.0)
+        finally:
+            r.stop()
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "odd.mp4")
+            r.write(snap, out, height=541)
+            self.assertTrue(os.path.exists(out))
+            self.assertGreater(os.path.getsize(out), 0)
+
+    def test_scalers_deduplicated_and_no_double_vapostproc(self):
+        try:
+            ways = E.Recorder._scalers(1280, 720)
+        except E.EngineError:
+            self.skipTest("no H.264 decoder installed")
+        self.assertEqual(len(ways), len(set(ways)))
+        for w in ways:
+            self.assertNotIn("vapostproc ! queue ! vapostproc", w)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

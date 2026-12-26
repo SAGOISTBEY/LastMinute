@@ -372,8 +372,12 @@ class Recorder:
             # When a chosen microphone is unplugged, PipeWire would silently go on with
             # another one. Nobody expects that, so this one must fail instead.
             sources.append((MIC, 'stream-properties="props,node.dont-reconnect=(string)true"' if chosen else ""))
+        # re-timestamp: the default (skew) counts back from the clock. If sound is already
+        # waiting when the clock starts, that number wraps around and the source is stamped
+        # years ahead: the mixer then leaves it out for good, without any error.
         for kind, src in sources:
-            text += (f"pulsesrc name=snd{kind} {src} provide-clock=false client-name=LastMinute "
+            text += (f"pulsesrc name=snd{kind} {src} provide-clock=false slave-method=re-timestamp "
+                     "client-name=LastMinute "
                      f"! queue ! audioconvert ! audioresample ! {pcm} "
                      f"! volume name=vol{kind} volume={self.volumes[kind]} ! mix. ")
         return text

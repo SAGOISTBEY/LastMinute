@@ -118,8 +118,35 @@ def microphone():
             r.stop()
 
 
+def early_sound():
+    """Sound that is already waiting when the clock starts must not be stamped years ahead:
+    the mixer would leave out the speakers (game, voice chat) and nobody would notice."""
+    Gst = E.Gst
+    text = E.Recorder()._audio_text(True, False)
+    if not text:
+        return print("skipped: no sound here")
+    pipe, clock, off = Gst.parse_launch(text), Gst.SystemClock.obtain(), []
+
+    def probe(_pad, info):
+        off.append(abs(clock.get_time() - pipe.get_base_time() - info.get_buffer().pts) / 1e9)
+        return Gst.PadProbeReturn.OK
+    pipe.get_by_name(f"snd{E.SPEAKER}").get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, probe)
+    pipe.use_clock(clock)
+    pipe.set_start_time(Gst.CLOCK_TIME_NONE)
+    pipe.set_base_time(clock.get_time() + 300 * Gst.MSECOND)
+    try:
+        pipe.set_state(Gst.State.PLAYING)
+        time.sleep(2)
+    finally:
+        pipe.set_state(Gst.State.NULL)
+    assert off, "no sound arrived"
+    assert max(off) < 1, f"sound is stamped {max(off):.0f} s away from the clock"
+    print("early sound: stays in the clip")
+
+
 with tempfile.TemporaryDirectory() as folder:
     fast(folder)
     slow(folder)
 microphone()
+early_sound()
 print("OK")

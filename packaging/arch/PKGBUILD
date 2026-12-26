@@ -1,6 +1,6 @@
 # Build and install: makepkg -si
 pkgname=lastminute
-pkgver=0.3.2
+pkgver=0.3.3
 pkgrel=1
 pkgdesc="Instant replay for Linux: saves the last minutes of your screen"
 arch=(any)

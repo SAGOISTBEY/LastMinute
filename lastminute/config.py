@@ -20,7 +20,8 @@ class Config(dict):
                          microphone=False, speaker="", mic="", speaker_volume=100, mic_volume=100, token="", screen="",
                          record=True, strict=False, language="",
                          key_bar="Alt+Z", key_save="",
-                         theme="red", picture="", dim=60)
+                         theme="red", picture="", dim=60,
+                         update_check=True, update_seen="", version="")
         try:
             with open(FILE) as f:
                 saved = json.load(f)

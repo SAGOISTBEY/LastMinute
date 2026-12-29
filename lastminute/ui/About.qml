@@ -37,6 +37,13 @@ Page {
             }
         }
     }
+    Card {
+        icon: "save"; title: T.updates
+        info: backend.updateState === "checking" ? T.update_checking : backend.updateState === "latest" ? T.update_latest
+            : backend.updateState === "offline" ? T.update_offline : T.updates_info
+        Chip { label: T.update_check; enabled: backend.updateState !== "checking" && backend.updateState !== "updating"; onClicked: backend.checkUpdate() }
+        Switch { anchors.verticalCenter: parent.verticalCenter; on: backend.updateCheck; onToggled: backend.toggleUpdateCheck() }
+    }
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: table.implicitHeight + 28; radius: 16

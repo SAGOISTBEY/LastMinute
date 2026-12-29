@@ -6,6 +6,7 @@ import os
 import platform
 import queue
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -69,6 +70,9 @@ class Backend(QObject):
     languageChanged = Signal()
     lookChanged = Signal()
     notify = Signal(str, str)
+    updateChanged = Signal()
+    _checked = Signal(str, bool)  # newer version or "", asked by the user (from a thread)
+    _update_ended = Signal(int)
     _saved = Signal(str, str)     # path, error (from the saving thread)
     _failed = Signal(str, object) # text, source (from a GStreamer thread)
 
@@ -94,6 +98,13 @@ class Backend(QObject):
         self.timer.setInterval(500)
         self.timer.timeout.connect(self.tick)
         self.timer.start()
+        self.new_version, self.update_state, self.asked = "", "", None      # time of the last answer
+        self._checked.connect(self._on_checked)
+        self._update_ended.connect(self._on_update_ended)
+        self.update_timer = QTimer(self)
+        self.update_timer.setInterval(self.FIRST_CHECK)
+        self.update_timer.timeout.connect(self._check_regularly)
+        self.update_timer.start()
 
     # ---------- for QML ----------
     def _get(key):
@@ -397,6 +408,108 @@ class Backend(QObject):
             self.changed.emit()
             self.clipsChanged.emit()
 
+    # ---------- updates ----------
+    FIRST_CHECK, RETRY, EVERY = 20 * 1000, 3600 * 1000, 12 * 3600      # ms, ms, s
+
+    newVersion = Property(str, lambda self: self.new_version, notify=updateChanged)
+    # "", checking, latest, offline, updating
+    updateState = Property(str, lambda self: self.update_state, notify=updateChanged)
+    updatable = Property(bool, lambda self: cli.updatable(), notify=updateChanged)
+    updateCheck = Property(bool, _get("update_check"), notify=updateChanged)
+
+    def _check_regularly(self):
+        """Shortly after the start, then every hour: is it time to ask again?"""
+        self.update_timer.setInterval(self.RETRY)
+        if self.cfg["update_check"] and (self.asked is None or time.time() - self.asked >= self.EVERY):
+            self._check(False)
+
+    @Slot()
+    def checkUpdate(self):
+        self._check(True)
+
+    def _check(self, by_hand):
+        if self.update_state in ("checking", "updating"):
+            return
+        self.update_state = "checking"
+        self.updateChanged.emit()
+
+        def ask_github():
+            try:
+                tag = cli.newest()
+                found = tag.lstrip("v") if cli.number(tag) > cli.number(__version__) else "latest"
+            except Exception:         # no network, an answer that makes no sense
+                found = "offline"
+            try:
+                self._checked.emit(found, by_hand)
+            except RuntimeError:      # the app has been closed meanwhile
+                pass
+        threading.Thread(target=ask_github, daemon=True).start()
+
+    def _on_checked(self, found, by_hand):
+        # a failed check in the background is nobody's business
+        self.update_state = found if found == "latest" or found == "offline" and by_hand else ""
+        if found != "offline":
+            self.asked = time.time()
+            self.new_version = "" if found == "latest" else found
+        self.updateChanged.emit()
+        if self.new_version and found == self.new_version and self.cfg["update_seen"] != found:
+            self.cfg["update_seen"] = found       # one message for each version
+            self.cfg.save()
+            if not by_hand:
+                self.notify.emit(T["update_found"].replace("%1", found),
+                                 T["update_open"] if cli.updatable() else T["update_elsewhere"])
+
+    @Slot()
+    def toggleUpdateCheck(self):
+        self.cfg["update_check"] = not self.cfg["update_check"]
+        self.cfg.save()
+        self.updateChanged.emit()
+
+    @Slot()
+    def openNews(self):
+        QDesktopServices.openUrl(QUrl(f"https://github.com/{cli.REPO}/releases/tag/v{self.new_version}"))
+
+    @Slot()
+    def installUpdate(self):
+        """The same as lastminute --update; its installer closes and restarts this app."""
+        if self.update_state == "updating" or not self.new_version or not cli.updatable():
+            return
+        try:
+            process = subprocess.Popen([sys.executable, os.path.join(cli.ROOT, "run.py"), "--update"],
+                                       cwd=os.path.expanduser("~"), start_new_session=True)
+        except OSError:
+            return self._on_update_ended(1)
+        self.update_state = "updating"
+        self.updateChanged.emit()
+
+        def wait():
+            code = process.wait()
+            try:
+                self._update_ended.emit(code)
+            except RuntimeError:
+                pass
+        threading.Thread(target=wait, daemon=True).start()
+
+    def _on_update_ended(self, code):
+        self.update_state = ""
+        self.updateChanged.emit()
+        if code:
+            self.notify.emit(T["update_failed"], T["update_failed_info"])
+
+    def welcome(self):
+        """After an update: tell that it worked"""
+        before = self.cfg["version"]
+        if before == __version__:
+            return
+        self.cfg["version"] = __version__
+        self.cfg.save()
+        try:
+            newer = bool(before) and cli.number(__version__) > cli.number(before)
+        except ValueError:
+            newer = False
+        if newer:
+            self.notify.emit(T["updated"].replace("%1", __version__), "")
+
     # ---------- recording ----------
     def _set_state(self, state):
         self.state = state
@@ -553,6 +666,7 @@ class App:
         self.bar.visibleChanged.connect(lambda _=None: self.hotkey.navigate(self.bar.isVisible()))
         self._tray()
         self.b.notify.connect(self._notify)
+        self.b.welcome()
         if not hidden:
             self.show_main()
         if self.b.cfg["record"]:
@@ -605,7 +719,7 @@ class App:
     def _language(self):
         self.engine.rootContext().setContextProperty("T", dict(T))
         self._menu()
-        for signal_ in (self.b.changed, self.b.tick, self.b.clipsChanged):
+        for signal_ in (self.b.changed, self.b.tick, self.b.clipsChanged, self.b.updateChanged):
             signal_.emit()
 
     def _controller(self):
@@ -695,6 +809,7 @@ class App:
         self.main.hide()
         self.hotkey.release()
         self.b.timer.stop()
+        self.b.update_timer.stop()
         self.tray.hide()
         self.b.finish()
         self.main = self.bar = None

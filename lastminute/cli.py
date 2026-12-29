@@ -157,6 +157,19 @@ def packaged():
     return not os.access(ROOT, os.W_OK) or ROOT.startswith("/usr/")
 
 
+def newest():
+    """The tag of the latest release"""
+    with urllib.request.urlopen(_request(LATEST), timeout=15) as r:
+        tag = json.load(r)["tag_name"]
+    number(tag)                       # ValueError if it is not a version
+    return tag
+
+
+def updatable():
+    """Can update() replace this installation?"""
+    return not packaged() and not os.path.exists(os.path.join(ROOT, ".git"))
+
+
 def update():
     if packaged():
         print("LastMinute came with your package manager, please update it there", file=sys.stderr)
@@ -165,8 +178,7 @@ def update():
         print("This is a git clone, update it with: git pull && ./install.sh", file=sys.stderr)
         return 1
     try:
-        with urllib.request.urlopen(_request(LATEST), timeout=15) as r:
-            tag = json.load(r)["tag_name"]
+        tag = newest()
         if number(tag) <= number(__version__):
             print(f"LastMinute {__version__} is already up to date")
             return 0

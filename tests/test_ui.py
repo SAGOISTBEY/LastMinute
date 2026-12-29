@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 if "LM_TEST" not in os.environ:          # run in a clean environment and watch the messages
     with tempfile.TemporaryDirectory() as d:
@@ -34,6 +35,7 @@ def start(self, sound=0):
 
 
 A.Backend.start = start
+A.Backend.FIRST_CHECK = 3600 * 1000       # updates() asks by itself
 
 
 class Keys:                              # instead of the hotkeys of the real desktop
@@ -135,6 +137,79 @@ def looks(a, click):
     wait(300)
     assert a.b.cfg["picture"] == "" and corner().name() == "#121215" and not stored()
     assert a.b.state == "recording" and a.b.rec.buffered() > before, "the background clears the buffer"
+
+
+def updates(a, click):
+    """A new version: one message, the banner, the button; never the real GitHub"""
+    said, opened, started = [], [], []
+    a.b.notify.connect(lambda title, text: said.append(title))
+    answer = ["v" + A.__version__]
+
+    def newest():
+        if answer[0] is None:
+            raise OSError("offline")
+        return answer[0]
+
+    def check(by_hand=False):
+        a.b.checkUpdate() if by_hand else a.b._check_regularly()
+        wait(300)
+
+    A.cli.newest = newest
+    a.main.setProperty("tab", 5)
+    check()
+    assert a.b.newVersion == "" and a.b.updateState == "latest" and not said
+    answer[0] = "v99.1"
+    check()                               # asked just now
+    assert a.b.newVersion == ""
+    a.b.asked -= a.b.EVERY
+    a.b.toggleUpdateCheck()
+    check()                               # switched off
+    assert a.b.newVersion == "" and not a.b.cfg["update_check"]
+    a.b.toggleUpdateCheck()
+    check()
+    assert a.b.newVersion == "99.1" and said == [A.T["update_found"].replace("%1", "99.1")], said
+    a.b.asked = None
+    check()
+    check(True)
+    assert len(said) == 1, "told twice"
+    answer[0] = None
+    a.b.asked = None
+    check()
+    assert a.b.newVersion == "99.1" and a.b.updateState == "", "a failed check in the background is shown"
+    check(True)
+    assert a.b.updateState == "offline"
+    A.QDesktopServices.openUrl = lambda url: opened.append(url.toString())
+    a.b.openNews()
+    assert opened == ["https://github.com/SAGOISTBEY/LastMinute/releases/tag/v99.1"], opened
+    picture(a.main, "update_elsewhere")
+    a.b.installUpdate()                   # a git clone or a package: not from here
+    assert a.b.updateState != "updating"
+
+    class Process:
+        def __init__(self, args, **more):
+            started.append(args)
+
+        def wait(self):
+            time.sleep(0.6)
+            return 1
+    A.cli.updatable, A.subprocess = lambda: True, type("S", (), {"Popen": Process})
+    a.b.installUpdate()
+    a.b.installUpdate()                   # pressed twice
+    wait(200)
+    assert len(started) == 1 and started[0][-1] == "--update" and a.b.updateState == "updating", started
+    picture(a.main, "updating")
+    banner = a.main.grabWindow()
+    assert banner.pixelColor(400, 243).name() == "#121215", "the banner is higher than its frame"
+    wait(800)
+    assert a.b.updateState == "" and said[-1] == A.T["update_failed"], said
+    a.b.cfg["version"] = "0.1"
+    a.b.welcome()
+    a.b.welcome()
+    assert said[-1] == A.T["updated"].replace("%1", A.__version__) and len(said) == 3, said
+    assert a.b.state == "recording"
+    answer[0] = "v" + A.__version__
+    check(True)
+    assert a.b.newVersion == ""
 
 
 def run(a, q):
@@ -248,6 +323,7 @@ def run(a, q):
     wait(100)
     assert not a.bar.isVisible() and Keys.log[-1] is False
     looks(a, click)
+    updates(a, click)
     a.b.copyAbout()
     text = q.clipboard().text()
     assert A.__version__ in text

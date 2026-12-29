@@ -49,6 +49,7 @@ Window {
             names: [{icon: "video", label: T.video}, {icon: "sound", label: T.sound}, {icon: "clips", label: T.cliptab},
                     {icon: "key", label: T.keys}, {icon: "settings", label: T.general}, {icon: "info", label: T.about}]
         }
+        UpdateBanner { Layout.fillWidth: true }
 
         Item {
             Layout.fillWidth: true; Layout.fillHeight: true

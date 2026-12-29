@@ -1,4 +1,4 @@
 """LastMinute – keeps the last minute of your screen, ready to save."""
-__version__ = "0.3.4"
+__version__ = "0.3.5"
 APP_ID = "lastminute"
 APP_NAME = "LastMinute"

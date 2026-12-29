@@ -20,6 +20,7 @@ LastMinute, Linux için bir anında tekrar (instant replay) kaydedicisidir; Wayl
   kullanılır (KDE Plasma ve X11)
 - Kendi kısayol tuşlarını seç; çubuğu açmadan hemen kaydeden bir tuş da ekleyebilirsin
 - Çubuk, farenin bulunduğu ekranda açılır
+- Yeni sürüm çıkınca haber verir ve tek tıkla kurar (kapatılabilir)
 - Renkleri uyumlu altı arka plan; istersen pencerenin arkasına kendi resmini koy
 - Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve İtalyanca; yeni bir dil,
   `lastminute/lang` içinde tek bir dosyadır
@@ -146,8 +147,8 @@ Wayland'da masaüstün, hangi ekranın kaydedilebileceğini bir kez sorar.
   başka bir mikrofona geçmez (PipeWire ile).
 - Bilgisayarın kayıt için çok yavaşsa uygulama bunu söyler. O zaman saniyede daha az kare seç.
 - Desteklenen bir ekran kartı yoksa kodlamayı işlemci yapar, bu daha fazla güç harcar.
-- Her şey bilgisayarında kalır. İnterneti yalnızca `lastminute --update` kullanır: GitHub'a
-  en yeni sürümü sorar.
+- Her şey bilgisayarında kalır. İnternet yalnızca güncellemeler için kullanılır: uygulama
+  günde iki kez GitHub'a en yeni sürümü sorar. *Hakkında → Güncellemeler* altından kapatabilirsin.
 
 ## Nasıl çalışır
 

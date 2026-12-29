@@ -96,5 +96,20 @@
   "picture": "Image",
   "picture_pick": "Choisir une image",
   "dim": "Assombrir",
-  "badpicture": "Impossible d’ouvrir cette image"
+  "badpicture": "Impossible d’ouvrir cette image",
+  "updates": "Mises à jour",
+  "updates_info": "Demande deux fois par jour à GitHub s’il y a une nouvelle version",
+  "update_check": "Vérifier",
+  "update_checking": "Vérification …",
+  "update_latest": "Vous avez la dernière version",
+  "update_offline": "GitHub est injoignable",
+  "update_found": "LastMinute %1 est disponible",
+  "update_open": "Ouvrez LastMinute pour l’installer.",
+  "update_elsewhere": "Mettez-le à jour comme vous l’avez installé.",
+  "update_news": "Nouveautés",
+  "update_now": "Mettre à jour",
+  "updating": "Mise à jour …",
+  "update_failed": "La mise à jour a échoué",
+  "update_failed_info": "L’ancienne version reste en place. « lastminute --update » dans un terminal indique pourquoi.",
+  "updated": "LastMinute %1 est installé"
 }

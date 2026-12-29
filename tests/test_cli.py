@@ -24,7 +24,7 @@ env.update(HOME=H, XDG_RUNTIME_DIR=H + "/run", XDG_CONFIG_HOME=H + "/config", QT
 os.mkdir(H + "/run", 0o700)
 os.makedirs(H + "/config/lastminute")
 with open(H + "/config/lastminute/config.json", "w") as f:
-    f.write('{"record": false}')
+    f.write('{"record": false, "update_check": false}')
 
 
 def run(*args, code=0):
@@ -142,6 +142,23 @@ try:
     out = run(*update)
     assert f"Updated LastMinute {__version__} -> 9.9.9" in out and "restarted" in out, out
     wait_status("9.9.9")
+    # the button in the app: it is replaced and restarted by the installer it has started
+    run(BIN, "--quit")
+    release(web, "9.9.10")
+    part = DEST + "/lastminute/cli.py"
+    with open(part) as f:
+        text = f.read()
+    with open(part, "w") as f:
+        f.write(text + f"\nLATEST, SOURCE = {url + '/latest'!r}, {url + '/%s.tar.gz'!r}\n")
+    app = subprocess.Popen([python, "-c", f"import sys; sys.path.insert(0, {DEST!r}); sys.argv = ['lastminute', '--hidden']\n"
+                            "from lastminute import app as A\nstart = A.App.__init__\n"
+                            "def init(self, *a):\n    start(self, *a)\n    self.b.updateChanged.connect(self.b.installUpdate)\n"
+                            "    A.QTimer.singleShot(500, self.b.checkUpdate)\n"
+                            "A.App.__init__ = init\nsys.exit(A.main())"], env=env)
+    assert app.wait(60) == 0
+    wait_status("9.9.10")
+    with open(H + "/config/lastminute/config.json") as f:
+        assert json.load(f)["version"] == "9.9.10"
     run("sh", DEST + "/install.sh", code=1)                # would delete itself
     assert os.path.exists(DEST + "/lastminute/app.py")
     assert run(BIN, "--quit") == ""

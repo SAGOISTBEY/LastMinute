@@ -20,6 +20,7 @@ last five minutes of your screen in memory and only writes a file when you ask f
   Enter and Escape (KDE Plasma and X11)
 - Choose your own hotkeys, also one that saves right away without opening the bar
 - The bar opens on the screen where your mouse is
+- Tells you when a new version is out and installs it with one click (can be switched off)
 - Six backgrounds with matching colours, or your own picture behind the window
 - English, German, Turkish, French, Spanish and Italian; a new language is one file in
   `lastminute/lang`
@@ -146,8 +147,8 @@ Tested so far:
 - If your computer is too slow for the recording, the app says so. Choose fewer frames per
   second then.
 - Without a supported graphics card the processor encodes, which costs more power.
-- Everything stays on your computer. Only `lastminute --update` uses the network: it asks
-  GitHub for the newest release.
+- Everything stays on your computer. The network is only used for updates: the app asks
+  GitHub for the newest release twice a day. Switch it off under *About → Updates*.
 
 ## How it works
 

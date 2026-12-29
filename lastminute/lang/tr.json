@@ -96,5 +96,20 @@
   "picture": "Resim",
   "picture_pick": "Resim seç",
   "dim": "Karartma",
-  "badpicture": "Bu resim açılamıyor"
+  "badpicture": "Bu resim açılamıyor",
+  "updates": "Güncellemeler",
+  "updates_info": "Yeni sürüm var mı diye günde iki kez GitHub’a sorar",
+  "update_check": "Şimdi denetle",
+  "update_checking": "Denetleniyor …",
+  "update_latest": "En yeni sürümü kullanıyorsun",
+  "update_offline": "GitHub’a ulaşılamıyor",
+  "update_found": "LastMinute %1 çıktı",
+  "update_open": "Kurmak için LastMinute’u aç.",
+  "update_elsewhere": "Nasıl kurduysan aynı yoldan güncelle.",
+  "update_news": "Yenilikler",
+  "update_now": "Güncelle",
+  "updating": "Güncelleniyor …",
+  "update_failed": "Güncelleme başarısız oldu",
+  "update_failed_info": "Eski sürüm duruyor. Nedenini görmek için terminalde “lastminute --update” çalıştır.",
+  "updated": "LastMinute %1 kuruldu"
 }

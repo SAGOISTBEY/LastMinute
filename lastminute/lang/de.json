@@ -84,5 +84,17 @@
   "strict": "Versteckte Bilder entfernen",
   "strict_info": "Originalauflösung: Bis zu einer Sekunde vor dem Clip bleibt versteckt in der Datei. An: Sie wird entfernt, das Speichern dauert länger.",
   "finishing": "Clips werden fertig gespeichert …",
-  "finishing_info": "LastMinute schließt sich, sobald sie gespeichert sind."
+  "finishing_info": "LastMinute schließt sich, sobald sie gespeichert sind.",
+  "look": "Hintergrund",
+  "look_info": "Ändert sich sofort, auch in der Leiste. Ein Bild erscheint nur in diesem Fenster.",
+  "theme_red": "Rot",
+  "theme_night": "Nacht",
+  "theme_purple": "Lila",
+  "theme_emerald": "Smaragd",
+  "theme_sunset": "Abendrot",
+  "theme_oled": "Schwarz",
+  "picture": "Bild",
+  "picture_pick": "Bild auswählen",
+  "dim": "Abdunkeln",
+  "badpicture": "Dieses Bild lässt sich nicht öffnen"
 }

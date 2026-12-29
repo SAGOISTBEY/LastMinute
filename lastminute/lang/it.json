@@ -84,5 +84,17 @@
   "strict": "Rimuovi immagini nascoste",
   "strict_info": "Risoluzione originale: fino a un secondo prima della clip resta nascosto nel file. Attivo: viene rimosso, il salvataggio richiede più tempo.",
   "finishing": "Completamento delle clip …",
-  "finishing_info": "LastMinute si chiude appena sono salvate."
+  "finishing_info": "LastMinute si chiude appena sono salvate.",
+  "look": "Sfondo",
+  "look_info": "Cambia subito, anche nella barra. L’immagine appare solo in questa finestra.",
+  "theme_red": "Rosso",
+  "theme_night": "Notte",
+  "theme_purple": "Viola",
+  "theme_emerald": "Smeraldo",
+  "theme_sunset": "Tramonto",
+  "theme_oled": "Nero",
+  "picture": "Immagine",
+  "picture_pick": "Scegli un’immagine",
+  "dim": "Scurisci",
+  "badpicture": "Impossibile aprire questa immagine"
 }

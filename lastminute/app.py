@@ -13,13 +13,13 @@ import time
 import PySide6.QtQuick  # noqa: F401  (gives the windows their real type)
 from gi.repository import Gio, GLib
 import shiboken6
-from PySide6.QtCore import QDate, QLocale, QObject, Property, QTimer, QUrl, Signal, Slot, qVersion
+from PySide6.QtCore import QDate, QLocale, QObject, Property, QStandardPaths, QTimer, QUrl, Signal, Slot, qVersion
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from . import APP_ID, APP_NAME, __version__, cli
+from . import APP_ID, APP_NAME, __version__, cli, config, themes
 from .config import Config
 from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder, scaled
 from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
@@ -67,6 +67,7 @@ class Backend(QObject):
     tick = Signal()               # fill level
     clipsChanged = Signal()
     languageChanged = Signal()
+    lookChanged = Signal()
     notify = Signal(str, str)
     _saved = Signal(str, str)     # path, error (from the saving thread)
     _failed = Signal(str, object) # text, source (from a GStreamer thread)
@@ -128,6 +129,13 @@ class Backend(QObject):
     slow = Property(bool, lambda self: self.rec.slow(), notify=tick)
     speakerVolume = Property(int, _get("speaker_volume"), notify=changed)
     micVolume = Property(int, _get("mic_volume"), notify=changed)
+    look = Property("QVariantMap", lambda self: themes.look(self.cfg["theme"], bool(self._picture())), notify=lookChanged)
+    theme = Property(str, lambda self: self.cfg["theme"] if self.cfg["theme"] in themes.THEMES else themes.DEFAULT,
+                     notify=lookChanged)
+    themes = Property("QVariantList", lambda self: [
+        {"value": n, "label": T["theme_" + n], **themes.look(n)} for n in themes.THEMES], notify=changed)
+    picture = Property(str, lambda self: self._picture(), notify=lookChanged)
+    dim = Property(int, _get("dim"), notify=lookChanged)
     SOUND = (("system_audio", "speaker"), ("microphone", "mic"))      # on/off, device
     VOLUME = ("speaker_volume", "mic_volume")
 
@@ -201,6 +209,37 @@ class Backend(QObject):
         load(code)
         # later: the list that was clicked is built again
         QTimer.singleShot(0, self.languageChanged.emit)
+
+    def _picture(self):
+        """Address of the own background picture, "" = none (or its file is gone)"""
+        path = os.path.join(config.DIR, os.path.basename(self.cfg["picture"]))
+        return QUrl.fromLocalFile(path).toString() if self.cfg["picture"] and os.path.isfile(path) else ""
+
+    @Slot(str)
+    def setTheme(self, name):
+        if name in themes.THEMES:
+            self.cfg["theme"] = name
+            self.cfg.save()
+            self.lookChanged.emit()
+
+    @Slot(str)
+    def setPicture(self, path):
+        """A picture as the background of the window, "" = none"""
+        name = themes.keep_picture(path) if path else ""
+        if name is None:
+            return self.notify.emit(T["badpicture"], path)
+        self.cfg["picture"] = name
+        self.cfg.save()
+        self.lookChanged.emit()
+        themes.clean(name)
+
+    @Slot(int, bool)
+    def setDim(self, percent, done):
+        """How dark the picture is; done = the slider was released"""
+        self.cfg["dim"] = max(20, min(90, percent))
+        self.lookChanged.emit()
+        if done:
+            self.cfg.save()
 
     @Slot()
     def findDevices(self):
@@ -589,6 +628,10 @@ class App:
             @Slot(bool)
             def chooseFolder(self, from_bar):
                 app.choose_folder(from_bar)
+
+            @Slot()
+            def choosePicture(self):
+                app.choose_picture()
         self.controller = Controller()
         return self.controller
 
@@ -637,6 +680,13 @@ class App:
         self.dialog.fileSelected.connect(self.b.setFolder)
         if from_bar:
             self.dialog.finished.connect(lambda _: self.pointer.find(self.show_bar))
+        self.dialog.open()
+
+    def choose_picture(self):
+        pictures = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)
+        self.dialog = QFileDialog(None, T["picture_pick"], pictures, f"{T['picture']} ({themes.formats()})")
+        self.dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+        self.dialog.fileSelected.connect(self.b.setPicture)
         self.dialog.open()
 
     def quit(self):

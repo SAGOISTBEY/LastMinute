@@ -22,7 +22,7 @@ MouseArea {
         id: box
         width: menu.picker ? menu.picker.width : 0
         height: Math.min(list.contentHeight + 12, menu.height - 16)
-        radius: 10; color: "#232327"; border.color: "#4a4a52"; border.width: 1
+        radius: 10; color: backend.look.list; border.color: backend.look.listLine; border.width: 1
         ListView {
             id: list
             anchors { fill: parent; margins: 6 }
@@ -33,7 +33,7 @@ MouseArea {
                 required property var modelData
                 readonly property bool selected: menu.picker !== null && modelData.value === menu.picker.value
                 width: ListView.view.width; height: 34; radius: 6
-                color: selected ? "#e5252f" : area.containsMouse ? "#3a3a40" : "transparent"
+                color: selected ? backend.look.accent : area.containsMouse ? backend.look.chipHover : "transparent"
                 Text {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                     verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight

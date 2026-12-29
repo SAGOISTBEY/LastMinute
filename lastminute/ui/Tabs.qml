@@ -1,20 +1,20 @@
 import QtQuick
 
-// The bar with the categories; the red background slides to the open one
+// The bar with the categories; the coloured background slides to the open one
 Rectangle {
     id: tabs
     property var names: []          // [{icon, label}]
     property int current: 0
     readonly property real step: (width - 8) / Math.max(1, names.length)
     implicitHeight: 48; radius: 14
-    color: "#1b1b20"; border.width: 1; border.color: "#2b2b32"
+    color: backend.look.card; border.width: 1; border.color: backend.look.line
     Rectangle {
         x: 4 + tabs.current * tabs.step; y: 4; width: tabs.step; height: parent.height - 8; radius: 11
         Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#e5252f" }
-            GradientStop { position: 1; color: "#f5533d" }
+            GradientStop { position: 0; color: backend.look.accent }
+            GradientStop { position: 1; color: backend.look.accent2 }
         }
     }
     Repeater {

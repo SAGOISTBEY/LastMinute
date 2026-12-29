@@ -37,6 +37,10 @@ On distributions where `install.sh` installs PySide6 into a local venv (such as 
 
 All UI strings live in `lastminute/lang/<code>.json`. Copy `en.json` to a new file (e.g. `nl.json`), set `"_name"` to the language's native name, translate every key (keeping placeholders like `%1`), and run `tests/test_ui.py` to confirm no keys are missing.
 
+## Adding a Background
+
+Add a line with four colours to `THEMES` in `lastminute/themes.py` and its name as `theme_<name>` to every file in `lastminute/lang`. White text must stay readable on both accent colours; `tests/test_ui.py [folder]` saves a picture of each background.
+
 ## Pull Request Guidelines
 
 - Keep PRs small and focused on one logical change.

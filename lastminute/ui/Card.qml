@@ -12,8 +12,8 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: column.implicitHeight + 28
     radius: 16
-    color: hover.hovered ? "#212127" : "#1b1b20"
-    border.width: 1; border.color: hover.hovered ? "#4a3035" : "#2b2b32"
+    color: hover.hovered ? backend.look.cardHover : backend.look.card
+    border.width: 1; border.color: hover.hovered ? backend.look.lineHover : backend.look.line
     Behavior on color { ColorAnimation { duration: 150 } }
     Behavior on border.color { ColorAnimation { duration: 150 } }
     HoverHandler { id: hover }
@@ -28,8 +28,8 @@ Rectangle {
             Rectangle {
                 implicitWidth: 42; implicitHeight: 42; radius: 12
                 gradient: Gradient {
-                    GradientStop { position: 0; color: "#55232a" }
-                    GradientStop { position: 1; color: "#351a20" }
+                    GradientStop { position: 0; color: backend.look.icon }
+                    GradientStop { position: 1; color: backend.look.icon2 }
                 }
                 Icon { name: card.icon; size: 22; anchors.centerIn: parent }
             }

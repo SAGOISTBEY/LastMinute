@@ -11,6 +11,8 @@ LastMinute, Linux için bir anında tekrar (instant replay) kaydedicisidir; Wayl
 
 ![Uygulama](docs/main.tr.png)
 
+![Arka planlar](docs/themes.tr.png)
+
 ## Özellikler
 
 - **Alt+Z** oyunun üstünde bir çubuk açar: 720p, 1080p, 2K veya 4K'yı ve klasörü seç, kaydet
@@ -18,6 +20,7 @@ LastMinute, Linux için bir anında tekrar (instant replay) kaydedicisidir; Wayl
   kullanılır (KDE Plasma ve X11)
 - Kendi kısayol tuşlarını seç; çubuğu açmadan hemen kaydeden bir tuş da ekleyebilirsin
 - Çubuk, farenin bulunduğu ekranda açılır
+- Renkleri uyumlu altı arka plan; istersen pencerenin arkasına kendi resmini koy
 - Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve İtalyanca; yeni bir dil,
   `lastminute/lang` içinde tek bir dosyadır
 - Çözünürlük **kaydederken** seçilir, bellekte her zaman tam görüntü durur

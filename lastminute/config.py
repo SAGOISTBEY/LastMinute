@@ -19,7 +19,8 @@ class Config(dict):
         super().__init__(seconds=60, fps=60, height=0, folder=_videos(), system_audio=True,
                          microphone=False, speaker="", mic="", speaker_volume=100, mic_volume=100, token="", screen="",
                          record=True, strict=False, language="",
-                         key_bar="Alt+Z", key_save="")
+                         key_bar="Alt+Z", key_save="",
+                         theme="red", picture="", dim=60)
         try:
             with open(FILE) as f:
                 saved = json.load(f)
@@ -36,6 +37,7 @@ class Config(dict):
             self["folder"] = _videos()
         self["speaker_volume"] = max(0, min(200, self["speaker_volume"]))
         self["mic_volume"] = max(0, min(200, self["mic_volume"]))
+        self["dim"] = max(20, min(90, self["dim"]))
 
     def save(self):
         os.makedirs(DIR, exist_ok=True)

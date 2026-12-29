@@ -27,6 +27,10 @@ ICONS = {
     "play": '<path d="M8 5.5v13l10.5-6.5z" fill="#fff"/>',
     "stop": '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="#fff"/>',
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
+    "look": '<path d="M12 3a9 9 0 0 0 0 18c1.6 0 2.2-1 1.8-2.2-.5-1.6.4-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/>'
+            '<path d="M7.5 12.500v.1M9.5 8v.1M14.5 8v.1"/>',
+    "picture": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/>'
+               '<path d="M3.5 17.500l5-4.5 3.5 3 4-4.5 5 5"/>',
     "copy": '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',
 }
 

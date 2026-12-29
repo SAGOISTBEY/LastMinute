@@ -5,7 +5,7 @@ Rectangle {
     property bool on: false
     signal toggled()
     implicitWidth: 52; implicitHeight: 28; radius: 14
-    color: on ? "#e5252f" : "#3a3a42"
+    color: on ? backend.look.accent : backend.look.chipHover
     border.width: activeFocus ? 2 : 0; border.color: "#ffffff"
     Behavior on color { ColorAnimation { duration: 150 } }
     activeFocusOnTab: true

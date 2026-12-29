@@ -2,12 +2,12 @@ import QtQuick
 
 Rectangle {
     implicitWidth: row.implicitWidth + 44; implicitHeight: 112
-    radius: 20; border.color: "#5a2a30"; border.width: 1
+    radius: 20; border.color: backend.look.frame; border.width: 1
     gradient: Gradient {
         orientation: Gradient.Horizontal
-        GradientStop { position: 0; color: "#f53a1219" }
-        GradientStop { position: 0.35; color: "#f516161a" }
-        GradientStop { position: 1; color: "#f516161a" }
+        GradientStop { position: 0; color: backend.look.barGlow }
+        GradientStop { position: 0.35; color: backend.look.bar }
+        GradientStop { position: 1; color: backend.look.bar }
     }
     focus: true
     Keys.onEscapePressed: controller.navigate("close")
@@ -18,7 +18,7 @@ Rectangle {
     Keys.onUpPressed: controller.navigate("up")
     Keys.onDownPressed: controller.navigate("down")
 
-    component Line: Rectangle { width: 1; height: 40; color: "#36363d"; anchors.verticalCenter: parent.verticalCenter }
+    component Line: Rectangle { width: 1; height: 40; color: backend.look.chipLine; anchors.verticalCenter: parent.verticalCenter }
 
     Row {
         id: row

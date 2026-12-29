@@ -11,6 +11,8 @@ last five minutes of your screen in memory and only writes a file when you ask f
 
 ![The app](docs/main.png)
 
+![Backgrounds](docs/themes.png)
+
 ## Features
 
 - **Alt+Z** opens a bar on top of your game: pick 720p, 1080p, 2K or 4K, pick the folder, save
@@ -18,6 +20,7 @@ last five minutes of your screen in memory and only writes a file when you ask f
   Enter and Escape (KDE Plasma and X11)
 - Choose your own hotkeys, also one that saves right away without opening the bar
 - The bar opens on the screen where your mouse is
+- Six backgrounds with matching colours, or your own picture behind the window
 - English, German, Turkish, French, Spanish and Italian; a new language is one file in
   `lastminute/lang`
 - The resolution is chosen **when saving** – the buffer always holds the full picture

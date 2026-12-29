@@ -84,5 +84,17 @@
   "strict": "Eliminar imágenes ocultas",
   "strict_info": "Resolución original: hasta un segundo antes del clip queda oculto en el archivo. Activado: se elimina, guardar tarda más.",
   "finishing": "Terminando tus clips …",
-  "finishing_info": "LastMinute se cierra en cuanto estén guardados."
+  "finishing_info": "LastMinute se cierra en cuanto estén guardados.",
+  "look": "Fondo",
+  "look_info": "Cambia al instante, también en la barra. La imagen solo se ve en esta ventana.",
+  "theme_red": "Rojo",
+  "theme_night": "Noche",
+  "theme_purple": "Morado",
+  "theme_emerald": "Esmeralda",
+  "theme_sunset": "Atardecer",
+  "theme_oled": "Negro",
+  "picture": "Imagen",
+  "picture_pick": "Elegir una imagen",
+  "dim": "Oscurecer",
+  "badpicture": "No se puede abrir esta imagen"
 }

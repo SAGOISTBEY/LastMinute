@@ -84,5 +84,17 @@
   "strict": "Supprimer les images cachées",
   "strict_info": "Résolution d’origine : jusqu’à une seconde avant le clip reste cachée dans le fichier. Activé : elle est supprimée, l’enregistrement est plus long.",
   "finishing": "Finalisation des clips …",
-  "finishing_info": "LastMinute se ferme dès qu’ils sont enregistrés."
+  "finishing_info": "LastMinute se ferme dès qu’ils sont enregistrés.",
+  "look": "Arrière-plan",
+  "look_info": "Change aussitôt, aussi dans la barre. L’image n’apparaît que dans cette fenêtre.",
+  "theme_red": "Rouge",
+  "theme_night": "Nuit",
+  "theme_purple": "Violet",
+  "theme_emerald": "Émeraude",
+  "theme_sunset": "Couchant",
+  "theme_oled": "Noir",
+  "picture": "Image",
+  "picture_pick": "Choisir une image",
+  "dim": "Assombrir",
+  "badpicture": "Impossible d’ouvrir cette image"
 }

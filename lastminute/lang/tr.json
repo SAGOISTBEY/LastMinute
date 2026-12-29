@@ -84,5 +84,17 @@
   "strict": "Gizli görüntüleri sil",
   "strict_info": "Orijinal çözünürlük: klipten önceki en fazla bir saniye dosyada gizli kalır. Açık: silinir, kaydetmek daha uzun sürer.",
   "finishing": "Kliplerin tamamlanıyor …",
-  "finishing_info": "Kaydedilince LastMinute kapanır."
+  "finishing_info": "Kaydedilince LastMinute kapanır.",
+  "look": "Arka plan",
+  "look_info": "Hemen değişir, çubukta da. Resim yalnızca bu pencerede görünür.",
+  "theme_red": "Kırmızı",
+  "theme_night": "Gece",
+  "theme_purple": "Mor",
+  "theme_emerald": "Zümrüt",
+  "theme_sunset": "Gün batımı",
+  "theme_oled": "Siyah",
+  "picture": "Resim",
+  "picture_pick": "Resim seç",
+  "dim": "Karartma",
+  "badpicture": "Bu resim açılamıyor"
 }

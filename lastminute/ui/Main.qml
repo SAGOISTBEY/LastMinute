@@ -4,16 +4,26 @@ import QtQuick.Layouts
 Window {
     id: win
     property alias tab: tabs.current
-    width: 860; height: 660; minimumWidth: 800; minimumHeight: 480
+    readonly property real lookY: 184 + look.y    // for tests/test_ui.py
+    width: 860; height: Math.min(720, Screen.desktopAvailableHeight - 40); minimumWidth: 800; minimumHeight: 480
     visible: false
-    color: "#121215"
+    color: backend.look.back
     title: "LastMinute"
 
-    Rectangle {                     // red glow behind the header
+    Image {                         // the user's own background
+        id: picture
+        anchors.fill: parent
+        source: backend.picture
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true; cache: false
+        Rectangle { anchors.fill: parent; visible: picture.status === Image.Ready; color: backend.look.back; opacity: backend.dim / 100 }
+    }
+    Rectangle {                     // glow behind the header
+        visible: backend.picture === ""
         width: parent.width; height: 230
         gradient: Gradient {
-            GradientStop { position: 0; color: backend.status === "recording" ? "#4a141b" : "#26262c" }
-            GradientStop { position: 1; color: "#121215" }
+            GradientStop { position: 0; color: backend.status === "recording" ? backend.look.glow : backend.look.glowIdle }
+            GradientStop { position: 1; color: backend.look.back }
         }
     }
 
@@ -73,7 +83,7 @@ Window {
                         Volume { Layout.fillWidth: true; enabled: backend.microphone !== "off"; value: backend.micVolume; onMoved: (v, done) => backend.setVolume(1, v, done) }
                     ]
                 }
-                Text { text: T.sound_info; color: "#77777e"; font.pixelSize: 12; Layout.leftMargin: 6; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Text { text: T.sound_info; color: backend.picture ? "#c4c4cc" : "#77777e"; font.pixelSize: 12; Layout.leftMargin: 6; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
 
             Item {
@@ -95,15 +105,15 @@ Window {
                         id: row
                         required property var modelData
                         width: ListView.view.width; height: 58; radius: 14
-                        color: area.containsMouse ? "#26262d" : "#1b1b20"
-                        border.width: 1; border.color: area.containsMouse ? "#5a2a30" : "#2b2b32"
+                        color: area.containsMouse ? backend.look.cardHover : backend.look.card
+                        border.width: 1; border.color: area.containsMouse ? backend.look.lineHover : backend.look.line
                         Rectangle {
                             id: thumb
                             x: 10; anchors.verticalCenter: parent.verticalCenter; width: 56; height: 38; radius: 9
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: "#e5252f" }
-                                GradientStop { position: 1; color: "#f5533d" }
+                                GradientStop { position: 0; color: backend.look.accent }
+                                GradientStop { position: 1; color: backend.look.accent2 }
                             }
                             Icon { name: "play"; size: 20; anchors.centerIn: parent }
                         }
@@ -145,6 +155,7 @@ Window {
                     icon: "globe"; title: T.language; info: T.language_info
                     Picker { menu: popup; implicitWidth: 200; choices: backend.languages; value: backend.language; onChosen: v => backend.setLanguage(v) }
                 }
+                Look { id: look }
                 Card { icon: "video"; title: T.strict; info: T.strict_info; Switch { on: backend.strict; onToggled: backend.set("strict", !backend.strict) } }
                 Card { icon: "power"; title: T.autostart; info: T.autostart_info; Switch { on: backend.autostart; onToggled: backend.setAutostart(!backend.autostart) } }
             }

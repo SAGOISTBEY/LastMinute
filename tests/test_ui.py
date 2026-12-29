@@ -10,7 +10,7 @@ if "LM_TEST" not in os.environ:          # run in a clean environment and watch 
         lang = os.environ.get("TEST_LANG", "tr_TR")
         env = dict(os.environ, LM_TEST=d, XDG_CONFIG_HOME=d, QT_QPA_PLATFORM="offscreen", LANGUAGE=lang[:2],
                    QT_QUICK_BACKEND="software", LC_ALL=lang + ".UTF-8")
-        r = subprocess.run([sys.executable, *sys.argv], env=env, stderr=subprocess.PIPE, text=True, timeout=60)
+        r = subprocess.run([sys.executable, *sys.argv], env=env, stderr=subprocess.PIPE, text=True, timeout=120)
     # Bar.qml may fail: without LayerShellQt the app takes BarPlain.qml
     bad = [x for x in r.stderr.splitlines() if "layershell" not in x
            and (".qml" in x or "Error" in x or "Traceback" in x or "  File" in x)]
@@ -19,9 +19,9 @@ if "LM_TEST" not in os.environ:          # run in a clean environment and watch 
     sys.exit(bool(bad) or r.returncode)
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from lastminute import app as A, i18n  # noqa: E402
+from lastminute import app as A, config, i18n, themes  # noqa: E402
 from PySide6.QtCore import QEvent, QEventLoop, QPointF, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QKeyEvent, QMouseEvent  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 SRC = "videotestsrc is-live=true pattern=ball ! video/x-raw,format=NV12,width=1920,height=1080,framerate=30/1"
@@ -82,6 +82,59 @@ def wait(ms):
     loop = QEventLoop()
     QTimer.singleShot(ms, loop.quit)
     loop.exec()
+
+
+def looks(a, click):
+    """Every background, an own picture, and what happens when its file is gone"""
+    def stored():
+        return sorted(f for f in os.listdir(config.DIR) if f.startswith("background-"))
+
+    def corner():                         # bottom left: nothing but the background
+        return a.main.grabWindow().pixelColor(5, a.main.height() - 5)
+
+    a.main.setProperty("tab", 4)
+    before = a.b.rec.buffered()
+    for i, name in enumerate(themes.THEMES):
+        assert "theme_" + name in i18n._read("en")
+        click(24 + 72 + (a.main.width() - 48 - 32 - 56 + 8) / 7 * (i + 0.5), a.main.property("lookY") + 90)
+        wait(700)
+        assert a.b.theme == name == a.b.cfg["theme"], (a.b.theme, name)
+        assert corner().name() == themes.THEMES[name][0], (name, corner().name())
+        picture(a.main, "theme_" + name)
+        a.toggle_bar()
+        wait(600)
+        picture(a.bar, "bar_" + name)
+        a.toggle_bar()
+    a.b.setTheme("nonsense")
+    assert a.b.theme == "oled"
+    a.b.setTheme("night")
+    file = os.path.join(os.environ["LM_TEST"], "ı İ #1 %20.png")       # characters that addresses treat specially
+    image = QImage(5000, 3000, QImage.Format_RGB32)
+    image.fill(QColor("white"))
+    assert image.save(file)
+    a.b.setPicture(file)
+    os.unlink(file)                       # the app has its own copy
+    wait(1500)
+    assert len(stored()) == 1 and QImage(os.path.join(config.DIR, stored()[0])).width() == themes.LARGEST
+    half = corner().red()
+    assert 90 < half < 130, half        # white, darkened by 60 %
+    picture(a.main, "picture")
+    a.b.setDim(500, True)
+    wait(300)
+    assert a.b.dim == 90 and corner().red() < half - 60, corner().red()
+    bad = os.path.join(os.environ["LM_TEST"], "bad.png")
+    with open(bad, "w") as f:
+        f.write("no picture")
+    now = a.b.picture
+    a.b.setPicture(bad)
+    assert a.b.picture == now and len(stored()) == 1, "a broken file replaces the background"
+    os.unlink(os.path.join(config.DIR, stored()[0]))
+    assert a.b.picture == ""              # deleted by hand: the colours are back
+    a.b.setPicture("")
+    a.b.setTheme("red")
+    wait(300)
+    assert a.b.cfg["picture"] == "" and corner().name() == "#121215" and not stored()
+    assert a.b.state == "recording" and a.b.rec.buffered() > before, "the background clears the buffer"
 
 
 def run(a, q):
@@ -194,6 +247,7 @@ def run(a, q):
     a._pressed("bar-close")
     wait(100)
     assert not a.bar.isVisible() and Keys.log[-1] is False
+    looks(a, click)
     a.b.copyAbout()
     text = q.clipboard().text()
     assert A.__version__ in text

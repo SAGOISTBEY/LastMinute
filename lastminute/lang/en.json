@@ -84,5 +84,17 @@
   "strict": "Remove hidden pictures",
   "strict_info": "Original resolution: up to a second before the clip stays hidden in the file. On: it is removed, saving takes longer.",
   "finishing": "Finishing your clips …",
-  "finishing_info": "LastMinute closes as soon as they are saved."
+  "finishing_info": "LastMinute closes as soon as they are saved.",
+  "look": "Background",
+  "look_info": "Changes at once, also in the bar. A picture is only shown in this window.",
+  "theme_red": "Red",
+  "theme_night": "Night",
+  "theme_purple": "Purple",
+  "theme_emerald": "Emerald",
+  "theme_sunset": "Sunset",
+  "theme_oled": "Black",
+  "picture": "Picture",
+  "picture_pick": "Choose a picture",
+  "dim": "Darken",
+  "badpicture": "This picture cannot be opened"
 }

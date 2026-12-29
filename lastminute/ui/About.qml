@@ -10,12 +10,12 @@ Page {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 150; radius: 16
-        border.width: 1; border.color: "#5a2a30"
+        border.width: 1; border.color: backend.look.frame
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#5c1820" }
-            GradientStop { position: 0.6; color: "#2b1519" }
-            GradientStop { position: 1; color: "#1b1b20" }
+            GradientStop { position: 0; color: backend.look.hero }
+            GradientStop { position: 0.6; color: backend.look.hero2 }
+            GradientStop { position: 1; color: backend.look.card }
         }
         RowLayout {
             anchors { fill: parent; margins: 24 }
@@ -28,19 +28,19 @@ Page {
                     spacing: 12
                     Text { text: "LastMinute"; color: "#ffffff"; font.pixelSize: 28; font.bold: true }
                     Rectangle {
-                        implicitWidth: version.implicitWidth + 20; implicitHeight: 26; radius: 13; color: "#e5252f"
+                        implicitWidth: version.implicitWidth + 20; implicitHeight: 26; radius: 13; color: backend.look.accent
                         Text { id: version; anchors.centerIn: parent; text: "v" + backend.version; color: "#ffffff"; font.pixelSize: 13; font.bold: true }
                     }
                 }
-                Text { text: T.slogan; color: "#d8c8ca"; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                Text { text: T.local; color: "#a89497"; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Text { text: T.slogan; color: "#d0d0d6"; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Text { text: T.local; color: "#a4a4ae"; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
         }
     }
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: table.implicitHeight + 28; radius: 16
-        color: "#1b1b20"; border.width: 1; border.color: "#2b2b32"
+        color: backend.look.card; border.width: 1; border.color: backend.look.line
         ColumnLayout {
             id: table
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; leftMargin: 18; rightMargin: 18 }

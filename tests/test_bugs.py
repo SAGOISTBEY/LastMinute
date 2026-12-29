@@ -21,7 +21,7 @@ class ConfigBugTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             cfg_file = os.path.join(d, "config.json")
             with open(cfg_file, "w") as f:
-                f.write('{"fps": 0, "seconds": -5, "height": -10, "speaker_volume": 500, "mic_volume": -5}')
+                f.write('{"fps": 0, "seconds": -5, "height": -10, "speaker_volume": 500, "mic_volume": -5, "dim": 0, "theme": 7}')
             with mock.patch.object(C, "DIR", d), mock.patch.object(C, "FILE", cfg_file):
                 cfg = C.Config()
             self.assertEqual(cfg["fps"], 60)
@@ -29,6 +29,8 @@ class ConfigBugTests(unittest.TestCase):
             self.assertEqual(cfg["height"], 0)
             self.assertEqual(cfg["speaker_volume"], 200)
             self.assertEqual(cfg["mic_volume"], 0)
+            self.assertEqual(cfg["dim"], 20)
+            self.assertEqual(cfg["theme"], "red")
 
             with open(cfg_file, "w") as f:
                 f.write('{"fps": -5, "seconds": 0, "folder": "   "}')

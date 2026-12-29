@@ -11,6 +11,7 @@ ICONS = {
     "video": '<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/>',
     "sound": '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
     "mic": '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v4M8.5 21.5h7"/>',
+    "denoise": '<path d="M3 12v.1M6.5 9v6M10 5v14M13.5 8v8M17 10.5v3M20.5 12v.1"/>',
     "clips": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 8.8v6.4l5.2-3.2z" fill="#fff"/>',
     "settings": '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/>'
                 '<circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/>',

@@ -20,6 +20,9 @@ LastMinute, Linux için bir anında tekrar (instant replay) kaydedicisidir; Wayl
   kullanılır (KDE Plasma ve X11)
 - Kendi kısayol tuşlarını seç; çubuğu açmadan hemen kaydeden bir tuş da ekleyebilirsin
 - Çubuk, farenin bulunduğu ekranda açılır
+- İsteğe bağlı gürültü engelleme klavye, fare ve fan sesini mikrofonundan temizler
+  ([RNNoise](https://github.com/xiph/rnnoise) ile: Fedora ve Arch'ta `rnnoise`,
+  openSUSE'de `librnnoise0` paketi)
 - Yeni sürüm çıkınca haber verir ve tek tıkla kurar (kapatılabilir)
 - Renkleri uyumlu altı arka plan; istersen pencerenin arkasına kendi resmini koy
 - Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve İtalyanca; yeni bir dil,
@@ -162,7 +165,7 @@ python3 tests/test_ui.py                          # bütün sekmeleri Türkçe a
 python3 tests/test_engine.py                      # kayıt ve kaydetme (ffmpeg gerekir)
 python3 tests/test_saving.py                      # yavaş kodlayıcı, temiz kesim, çıkarılan mikrofon
 dbus-run-session python3 tests/test_cli.py        # kurulum, güncelleme, komutlar, kaldırma
-for t in bugs mp4 engine_advanced pointer; do python3 tests/test_$t.py; done   # küçük, hızlı testler
+for t in bugs mp4 engine_advanced pointer denoise; do python3 tests/test_$t.py; done   # küçük, hızlı testler
 dbus-run-session python3 tests/test_portal.py     # ekran izni ve kısayol
 python3 tests/kwin_test.py                        # tam ekran oyun odağı kaybetmez (KDE, görünmez)
 tests/distros.sh                                  # konteynerlerde X11, arayüz, portal ve motor testleri (podman)

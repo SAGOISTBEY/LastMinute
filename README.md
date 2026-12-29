@@ -20,6 +20,9 @@ last five minutes of your screen in memory and only writes a file when you ask f
   Enter and Escape (KDE Plasma and X11)
 - Choose your own hotkeys, also one that saves right away without opening the bar
 - The bar opens on the screen where your mouse is
+- Optional noise suppression takes keyboard, mouse and fans out of your microphone
+  (with [RNNoise](https://github.com/xiph/rnnoise): package `rnnoise` on Fedora and Arch,
+  `librnnoise0` on openSUSE)
 - Tells you when a new version is out and installs it with one click (can be switched off)
 - Six backgrounds with matching colours, or your own picture behind the window
 - English, German, Turkish, French, Spanish and Italian; a new language is one file in
@@ -163,7 +166,7 @@ python3 tests/test_ui.py                          # opens every tab, in Turkish 
 python3 tests/test_engine.py                      # recording and saving (needs ffmpeg)
 python3 tests/test_saving.py                      # slow encoders, clean cuts, lost microphones
 dbus-run-session python3 tests/test_cli.py        # install, update, commands, uninstall
-for t in bugs mp4 engine_advanced pointer; do python3 tests/test_$t.py; done   # small, fast checks
+for t in bugs mp4 engine_advanced pointer denoise; do python3 tests/test_$t.py; done   # small, fast checks
 dbus-run-session python3 tests/test_portal.py     # screen permission and hotkey
 python3 tests/kwin_test.py                        # a fullscreen game keeps the focus (KDE, invisible)
 tests/distros.sh                                  # X11, UI, portal and engine tests in containers (podman)

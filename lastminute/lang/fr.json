@@ -111,5 +111,8 @@
   "updating": "Mise à jour …",
   "update_failed": "La mise à jour a échoué",
   "update_failed_info": "L’ancienne version reste en place. « lastminute --update » dans un terminal indique pourquoi.",
-  "updated": "LastMinute %1 est installé"
+  "updated": "LastMinute %1 est installé",
+  "denoise": "Suppression du bruit",
+  "denoise_info": "Retire clavier, souris et ventilateurs du micro. Effet immédiat.",
+  "denoise_missing": "La bibliothèque RNNoise manque (paquet rnnoise ou librnnoise0)"
 }

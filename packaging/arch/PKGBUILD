@@ -1,6 +1,6 @@
 # Build and install: makepkg -si
 pkgname=lastminute
-pkgver=0.3.5
+pkgver=0.3.6
 pkgrel=1
 pkgdesc="Instant replay for Linux: saves the last minutes of your screen"
 arch=(any)
@@ -10,6 +10,7 @@ depends=(python python-gobject pyside6 gst-plugins-base gst-plugins-good gst-plu
          gst-libav gst-plugin-pipewire hicolor-icon-theme)
 makedepends=(git)
 optdepends=('gst-plugin-va: encoding on AMD and Intel graphics cards'
+            'rnnoise: noise suppression for the microphone'
             'layer-shell-qt: bar above fullscreen games on Wayland'
             'qt6-wayland: native Wayland support for Qt and layer-shell'
             'libpulse: records the sound of the default speakers on PipeWire')

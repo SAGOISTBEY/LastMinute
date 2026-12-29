@@ -20,7 +20,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from . import APP_ID, APP_NAME, __version__, cli, config, themes
+from . import APP_ID, APP_NAME, __version__, cli, config, denoise, themes
 from .config import Config
 from .engine import MIC, SPEAKER, EngineError, Recorder, audio_devices, gst_version, has, pick_encoder, scaled
 from .hotkey import BAR, SAVE, Hotkey, combine, desktop, name
@@ -89,6 +89,7 @@ class Backend(QObject):
         self.rec = Recorder(LENGTHS[-1], self._failed.emit)   # always the longest
         for kind, key in enumerate(self.VOLUME):
             self.rec.set_volume(kind, max(0, min(200, self.cfg[key])) / 100)
+        self.rec.set_denoise(self.cfg["denoise"])
         self.cast = ScreenCast(self._ready, self._denied, self._closed)
         self._saved.connect(self._on_saved)
         self._failed.connect(self._on_failed)
@@ -147,6 +148,8 @@ class Backend(QObject):
         {"value": n, "label": T["theme_" + n], **themes.look(n)} for n in themes.THEMES], notify=changed)
     picture = Property(str, lambda self: self._picture(), notify=lookChanged)
     dim = Property(int, _get("dim"), notify=lookChanged)
+    denoise = Property(bool, _get("denoise"), notify=changed)
+    canDenoise = Property(bool, lambda self: denoise.available(), constant=True)
     SOUND = (("system_audio", "speaker"), ("microphone", "mic"))      # on/off, device
     VOLUME = ("speaker_volume", "mic_volume")
 
@@ -279,6 +282,14 @@ class Backend(QObject):
         self.changed.emit()
         if done:
             self.cfg.save()
+
+    @Slot()
+    def toggleDenoise(self):
+        """Takes effect at once and keeps the buffer"""
+        self.cfg["denoise"] = not self.cfg["denoise"]
+        self.cfg.save()
+        self.rec.set_denoise(self.cfg["denoise"])
+        self.changed.emit()
 
     def _sound(self, kind):
         """What the engine should record: False, True (default) or a device name"""

@@ -138,7 +138,7 @@ build_pkg_cmd() {
         arch)
             local flags=(--needed)
             [ "$ASSUME_YES" = 1 ] && flags=(--noconfirm --needed)
-            local pkgs=(git pyside6 python-gobject gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt qt6-wayland)
+            local pkgs=(git pyside6 python-gobject gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav gst-plugin-pipewire layer-shell-qt qt6-wayland rnnoise)
             PKG_ARGS=("${sudo_cmd[@]}" pacman -S "${flags[@]}" "${pkgs[@]}")
             PKG_CMD="${sudo_prefix}pacman -S ${flags[*]} ${pkgs[*]}"
             if compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
@@ -160,7 +160,7 @@ build_pkg_cmd() {
             PKG_CMD="${sudo_prefix}apt-get update && ${sudo_prefix}apt-get install -y --no-install-recommends ${pkgs[*]}"
             ;;
         fedora)
-            local pkgs=(git python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free gstreamer1-plugin-openh264)
+            local pkgs=(git python3-pyside6 python3-gobject pipewire-gstreamer layer-shell-qt gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free gstreamer1-plugin-openh264 rnnoise)
             if rpmfusion_enabled; then
                 pkgs+=(gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav)
             else
@@ -176,7 +176,7 @@ build_pkg_cmd() {
                 flags=(-n)
                 flag_str="-n "
             fi
-            local pkgs=(git python3-pyside6 python3-gobject gstreamer-plugins-base gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0)
+            local pkgs=(git python3-pyside6 python3-gobject gstreamer-plugins-base gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-ugly gstreamer-plugins-libav gstreamer-plugin-pipewire typelib-1_0-GstApp-1_0 typelib-1_0-GstVideo-1_0 librnnoise0)
             PKG_ARGS=("${sudo_cmd[@]}" zypper "${flags[@]}" install "${pkgs[@]}")
             PKG_CMD="${sudo_prefix}zypper ${flag_str}install ${pkgs[*]}"
             ;;

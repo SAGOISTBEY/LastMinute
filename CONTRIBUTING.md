@@ -27,6 +27,7 @@ On distributions where `install.sh` installs PySide6 into a local venv (such as 
 | Portal & shortcuts | `dbus-run-session python3 tests/test_portal.py` | Tests `ScreenCast` and `GlobalShortcuts` against a fake D-Bus portal. |
 | UI (Turkish locale) | `QT_QPA_PLATFORM=offscreen dbus-run-session python3 tests/test_ui.py` | Opens every tab and checks translations and QML warnings in `tr_TR.UTF-8`. |
 | Engine | `python3 tests/test_engine.py` | Encodes synthetic video + audio to MP4 and validates frames, durations, and sync (requires `ffmpeg` and a PulseAudio sink). |
+| Noise suppression | `python3 tests/test_denoise.py` | Typing and an artificial voice through the microphone filter (requires RNNoise). |
 | Saving & privacy | `python3 tests/test_saving.py` | Slow encoders, strict trimming, and unplugged microphones. |
 | CLI & updater | `dbus-run-session python3 tests/test_cli.py` | Install, update, `--status`, `--doctor`, and uninstall flows. |
 | KWin focus (KDE only) | `python3 tests/kwin_test.py` | Verifies a fullscreen game keeps focus inside headless `kwin_wayland`. |

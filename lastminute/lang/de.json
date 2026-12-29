@@ -111,5 +111,8 @@
   "updating": "Wird aktualisiert …",
   "update_failed": "Das Update ist fehlgeschlagen",
   "update_failed_info": "Du hast weiter die alte Version. „lastminute --update“ im Terminal zeigt den Grund.",
-  "updated": "LastMinute %1 ist installiert"
+  "updated": "LastMinute %1 ist installiert",
+  "denoise": "Geräuschunterdrückung",
+  "denoise_info": "Entfernt Tastatur, Maus und Lüfter aus deinem Mikrofon. Wirkt sofort.",
+  "denoise_missing": "Die Bibliothek RNNoise fehlt (Paket rnnoise oder librnnoise0)"
 }

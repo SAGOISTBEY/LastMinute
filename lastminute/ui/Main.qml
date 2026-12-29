@@ -84,6 +84,10 @@ Window {
                         Volume { Layout.fillWidth: true; enabled: backend.microphone !== "off"; value: backend.micVolume; onMoved: (v, done) => backend.setVolume(1, v, done) }
                     ]
                 }
+                Card {
+                    icon: "denoise"; title: T.denoise; info: backend.canDenoise ? T.denoise_info : T.denoise_missing
+                    Switch { enabled: backend.canDenoise && backend.microphone !== "off"; opacity: enabled ? 1 : 0.35; on: backend.canDenoise && backend.denoise; onToggled: backend.toggleDenoise() }
+                }
                 Text { text: T.sound_info; color: backend.picture ? "#c4c4cc" : "#77777e"; font.pixelSize: 12; Layout.leftMargin: 6; Layout.fillWidth: true; wrapMode: Text.Wrap }
             }
 

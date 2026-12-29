@@ -253,6 +253,10 @@ def run(a, q):
     a.b._on_failed("", A.MIC)
     assert a.b.state == "recording" and a.b.rec.running, "a lost microphone stops the recording"
     a.b.cfg.update(microphone=False)
+    kept = a.b.rec.pipeline
+    for on in (True, False):              # noise suppression: at once, the buffer stays
+        a.b.toggleDenoise()
+        assert a.b.denoise == a.b.cfg["denoise"] == a.b.rec.denoise == on and a.b.rec.pipeline is kept
     assert not a.b.strict
     a.b.set("strict", True)
     assert a.b.strict and a.b.state == "recording"

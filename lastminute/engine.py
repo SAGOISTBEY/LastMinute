@@ -16,7 +16,7 @@ gi.require_version("GstApp", "1.0")
 gi.require_version("GstVideo", "1.0")
 from gi.repository import Gst, GstApp, GstVideo  # noqa: E402,F401
 
-from . import mp4  # noqa: E402
+from . import denoise, mp4  # noqa: E402
 
 Gst.init(None)
 SECOND = Gst.SECOND
@@ -232,6 +232,7 @@ class Recorder:
         self._reset()
         self.links, self.probe = [], None
         self.volumes = [1.0, 1.0]
+        self.denoise, self.filter = False, None
         self._pending_devices = {}
 
     def _reset(self):
@@ -271,6 +272,8 @@ class Recorder:
             if src:
                 src.set_property("device", dev)
         self.pipeline = pipe
+        clean = pipe.get_by_name("clean")
+        self.filter = denoise.Filter(clean, self.denoise) if clean else None
         for name, track in (("v", self.video), ("a", self.audio)):
             sink = pipe.get_by_name(name)
             if sink:
@@ -349,13 +352,21 @@ class Recorder:
         if element:
             element.set_property("volume", volume)
 
+    def set_denoise(self, on):
+        """Noise suppression of the microphone. Works while recording."""
+        self.denoise = on
+        if self.filter:
+            self.filter.on = on
+
     def _audio_text(self, system, mic):
         self._pending_devices = {}
         codec = pick_audio()
         if not (system or mic) or not codec or not has("pulsesrc"):
             return ""
         pcm = "audio/x-raw,rate=48000,channels=2"
-        text = (f"audiomixer name=mix ! audioconvert ! {pcm} ! {codec[0]} ! {codec[1]} "
+        clean = mic and denoise.available()
+        wait = f" latency={denoise.LATENCY}" if clean else ""
+        text = (f"audiomixer name=mix{wait} ! audioconvert ! {pcm} ! {codec[0]} ! {codec[1]} "
                 "! appsink name=a sync=false emit-signals=true ")
         sources = []
         if isinstance(system, str):
@@ -376,9 +387,10 @@ class Recorder:
         # waiting when the clock starts, that number wraps around and the source is stamped
         # years ahead: the mixer then leaves it out for good, without any error.
         for kind, src in sources:
+            form = f"{denoise.Filter.CAPS} ! identity name=clean silent=true ! audioconvert" if clean and kind == MIC else pcm
             text += (f"pulsesrc name=snd{kind} {src} provide-clock=false slave-method=re-timestamp "
                      "client-name=LastMinute "
-                     f"! queue ! audioconvert ! audioresample ! {pcm} "
+                     f"! queue ! audioconvert ! audioresample ! {form} "
                      f"! volume name=vol{kind} volume={self.volumes[kind]} ! mix. ")
         return text
 
@@ -455,6 +467,9 @@ class Recorder:
                 pad, probe = self.probe
                 pad.remove_probe(probe)
                 self.probe = None
+            if self.filter:
+                self.filter.remove()
+                self.filter = None
         with self.lock:
             self.video, self.audio = Track(), Track()
             for m in self.moments:             # nothing more will come

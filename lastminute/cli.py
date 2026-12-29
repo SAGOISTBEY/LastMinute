@@ -109,6 +109,8 @@ def doctor():
     speakers, mics = audio_devices() if has_pulse else ([], [])
     line("Speakers", ", ".join(d for _, d in speakers), "" if speakers else "none found", needed=False)
     line("Microphones", ", ".join(d for _, d in mics), "" if mics else "none found", needed=False)
+    from . import denoise
+    line("Noise filter", "RNNoise", "" if denoise.available() else "RNNoise is missing (rnnoise or librnnoise0)", needed=False)
     print("Problems: " + ", ".join(bad) if bad else "Everything needed is there.")
     return int(bool(bad))
 

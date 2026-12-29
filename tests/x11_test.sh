@@ -13,7 +13,7 @@ QT_QPA_PLATFORM=offscreen dbus-run-session "$python" tests/test_ui.py 2>&1 | tai
 PATH="$(dirname "$(command -v "$python")"):$PATH" dbus-run-session "$python" tests/test_cli.py 2>&1 | tail -3 | cut -c1-300
 [ "${PIPESTATUS[0]}" = 0 ] || fail commands
 dbus-run-session "$python" tests/test_portal.py || fail portal
-for extra in tests/test_bugs.py tests/test_mp4.py tests/test_engine_advanced.py tests/test_pointer.py; do
+for extra in tests/test_bugs.py tests/test_mp4.py tests/test_engine_advanced.py tests/test_pointer.py tests/test_denoise.py; do
     if [ -f "$extra" ]; then
         "$python" "$extra" || fail "$(basename "$extra")"
     fi

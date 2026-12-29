@@ -111,5 +111,8 @@
   "updating": "Güncelleniyor …",
   "update_failed": "Güncelleme başarısız oldu",
   "update_failed_info": "Eski sürüm duruyor. Nedenini görmek için terminalde “lastminute --update” çalıştır.",
-  "updated": "LastMinute %1 kuruldu"
+  "updated": "LastMinute %1 kuruldu",
+  "denoise": "Gürültü engelleme",
+  "denoise_info": "Klavye, fare ve fan sesini mikrofonundan temizler. Hemen etkili olur.",
+  "denoise_missing": "RNNoise kütüphanesi eksik (rnnoise veya librnnoise0 paketi)"
 }
